@@ -1,0 +1,129 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kml xmlns="http://www.opengis.net/kml/2.2" xmlns:gx="http://www.google.com/kml/ext/2.2">
+    <Document id="26593">
+        <Folder id="26594">
+            <Style id="26598">
+                <IconStyle id="26599">
+                    <color>ff0000ff</color>
+                    <colorMode>normal</colorMode>
+                    <scale>0.8</scale>
+                    <heading>0</heading>
+                    <Icon id="26600">
+                        <href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href>
+                    </Icon>
+                </IconStyle>
+            </Style>
+            <Style id="26604">
+                <IconStyle id="26605">
+                    <color>ff0000ff</color>
+                    <colorMode>normal</colorMode>
+                    <scale>0.8</scale>
+                    <heading>0</heading>
+                    <Icon id="26606">
+                        <href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href>
+                    </Icon>
+                </IconStyle>
+            </Style>
+            <name>BasesGps.bax</name>
+            <Placemark id="26596">
+                <name>B2</name>
+                <description>&lt;b&gt;UTM:&lt;/b&gt; X 317274.324 | Y 4039089.804 | Z 90.940&lt;br/&gt;&lt;div style='text-align:center;'&gt;S/F&lt;/div&gt;</description>
+                <TimeStamp id="26597">
+                    <when>2026-11-05T21:27:10.764070</when>
+                </TimeStamp>
+                <styleUrl>#26598</styleUrl>
+                <Point id="26595">
+                    <coordinates>-5.039707865232882,36.47969347907909,90.94049936362393</coordinates>
+                    <altitudeMode>absolute</altitudeMode>
+                </Point>
+            </Placemark>
+            <Placemark id="26602">
+                <name>B1</name>
+                <description>&lt;b&gt;UTM:&lt;/b&gt; X 317252.794 | Y 4039107.809 | Z 91.962&lt;br/&gt;&lt;div style='text-align:center;'&gt;S/F&lt;/div&gt;</description>
+                <TimeStamp id="26603">
+                    <when>2026-11-05T21:27:10.764070</when>
+                </TimeStamp>
+                <styleUrl>#26604</styleUrl>
+                <Point id="26601">
+                    <coordinates>-5.039952310732886,36.479851587579184,91.96178546450949</coordinates>
+                    <altitudeMode>absolute</altitudeMode>
+                </Point>
+            </Placemark>
+        </Folder>
+        <Folder id="26607">
+            <Style id="26611">
+                <IconStyle id="26612">
+                    <color>ff8cff00</color>
+                    <colorMode>normal</colorMode>
+                    <scale>0.8</scale>
+                    <heading>0</heading>
+                    <Icon id="26613">
+                        <href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href>
+                    </Icon>
+                </IconStyle>
+            </Style>
+            <name>Ntrip.bax</name>
+            <Placemark id="26609">
+                <name>A2</name>
+                <description>&lt;b&gt;UTM:&lt;/b&gt; X 317274.323 | Y 4039089.794 | Z 90.937&lt;br/&gt;&lt;div style='text-align:center;'&gt;S/F&lt;/div&gt;</description>
+                <TimeStamp id="26610">
+                    <when>2026-11-05T21:27:10.767075</when>
+                </TimeStamp>
+                <styleUrl>#26611</styleUrl>
+                <Point id="26608">
+                    <coordinates>-5.0397078734816665,36.47969339033306,90.937</coordinates>
+                    <altitudeMode>absolute</altitudeMode>
+                </Point>
+            </Placemark>
+        </Folder>
+        <Folder id="26614">
+            <Style id="26618">
+                <IconStyle id="26619">
+                    <color>ffe500ff</color>
+                    <colorMode>normal</colorMode>
+                    <scale>0.8</scale>
+                    <heading>0</heading>
+                    <Icon id="26620">
+                        <href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href>
+                    </Icon>
+                </IconStyle>
+            </Style>
+            <Style id="26624">
+                <IconStyle id="26625">
+                    <color>ffe500ff</color>
+                    <colorMode>normal</colorMode>
+                    <scale>0.8</scale>
+                    <heading>0</heading>
+                    <Icon id="26626">
+                        <href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href>
+                    </Icon>
+                </IconStyle>
+            </Style>
+            <name>ntrip_T70_Aug-10-1731-2026_CaseConflict_1.bax</name>
+            <Placemark id="26616">
+                <name>A1</name>
+                <description>&lt;b&gt;UTM:&lt;/b&gt; X 317274.317 | Y 4039089.776 | Z 90.965&lt;br/&gt;&lt;div style='text-align:center;'&gt;S/F&lt;/div&gt;</description>
+                <TimeStamp id="26617">
+                    <when>2026-11-05T21:27:10.768069</when>
+                </TimeStamp>
+                <styleUrl>#26618</styleUrl>
+                <Point id="26615">
+                    <coordinates>-5.039707932000927,36.47969322527278,90.96488318045105</coordinates>
+                    <altitudeMode>absolute</altitudeMode>
+                </Point>
+            </Placemark>
+            <Placemark id="26622">
+                <name>A11</name>
+                <description>&lt;b&gt;UTM:&lt;/b&gt; X 317274.323 | Y 4039089.794 | Z 90.937&lt;br/&gt;&lt;div style='text-align:center;'&gt;S/F&lt;/div&gt;</description>
+                <TimeStamp id="26623">
+                    <when>2026-11-05T21:27:10.768069</when>
+                </TimeStamp>
+                <styleUrl>#26624</styleUrl>
+                <Point id="26621">
+                    <coordinates>-5.0397078788342595,36.4796933922728,90.93688192194344</coordinates>
+                    <altitudeMode>absolute</altitudeMode>
+                </Point>
+            </Placemark>
+        </Folder>
+    </Document>
+</kml>
