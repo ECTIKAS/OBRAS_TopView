@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kml xmlns="http://www.opengis.net/kml/2.2" xmlns:gx="http://www.google.com/kml/ext/2.2">
+    <Document id="25489">
+        <Folder id="25490">
+            <Style id="25494">
+                <IconStyle id="25495">
+                    <color>ff0000ff</color>
+                    <colorMode>normal</colorMode>
+                    <scale>0.8</scale>
+                    <heading>0</heading>
+                    <Icon id="25496">
+                        <href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href>
+                    </Icon>
+                </IconStyle>
+            </Style>
+            <Style id="25500">
+                <IconStyle id="25501">
+                    <color>ff0000ff</color>
+                    <colorMode>normal</colorMode>
+                    <scale>0.8</scale>
+                    <heading>0</heading>
+                    <Icon id="25502">
+                        <href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href>
+                    </Icon>
+                </IconStyle>
+            </Style>
+            <Style id="25506">
+                <IconStyle id="25507">
+                    <color>ff0000ff</color>
+                    <colorMode>normal</colorMode>
+                    <scale>0.8</scale>
+                    <heading>0</heading>
+                    <Icon id="25508">
+                        <href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href>
+                    </Icon>
+                </IconStyle>
+            </Style>
+            <name>BASES.bax</name>
+            <Placemark id="25492">
+                <name>5001</name>
+                <description>&lt;b&gt;UTM:&lt;/b&gt; X 380188.440 | Y 4064350.852 | Z 61.523&lt;br/&gt;&lt;div style='text-align:center;'&gt;S/F&lt;/div&gt;</description>
+                <TimeStamp id="25493">
+                    <when>2026-11-30T19:05:55.183816</when>
+                </TimeStamp>
+                <styleUrl>#25494</styleUrl>
+                <Point id="25491">
+                    <coordinates>-4.341573650660984,36.717298695860904,61.523</coordinates>
+                    <altitudeMode>absolute</altitudeMode>
+                </Point>
+            </Placemark>
+            <Placemark id="25498">
+                <name>5002</name>
+                <description>&lt;b&gt;UTM:&lt;/b&gt; X 380194.553 | Y 4064348.089 | Z 62.047&lt;br/&gt;&lt;div style='text-align:center;'&gt;S/F&lt;/div&gt;</description>
+                <TimeStamp id="25499">
+                    <when>2026-11-30T19:05:55.183816</when>
+                </TimeStamp>
+                <styleUrl>#25500</styleUrl>
+                <Point id="25497">
+                    <coordinates>-4.341504785134008,36.71727456601432,62.047</coordinates>
+                    <altitudeMode>absolute</altitudeMode>
+                </Point>
+            </Placemark>
+            <Placemark id="25504">
+                <name>5003</name>
+                <description>&lt;b&gt;UTM:&lt;/b&gt; X 380233.276 | Y 4064316.555 | Z 59.865&lt;br/&gt;&lt;div style='text-align:center;'&gt;S/F&lt;/div&gt;</description>
+                <TimeStamp id="25505">
+                    <when>2026-11-30T19:05:55.183816</when>
+                </TimeStamp>
+                <styleUrl>#25506</styleUrl>
+                <Point id="25503">
+                    <coordinates>-4.341066356659932,36.716995254823715,59.865</coordinates>
+                    <altitudeMode>absolute</altitudeMode>
+                </Point>
+            </Placemark>
+        </Folder>
+    </Document>
+</kml>
