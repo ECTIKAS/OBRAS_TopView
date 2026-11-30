@@ -1,120 +1,373 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <kml xmlns="http://www.opengis.net/kml/2.2" xmlns:gx="http://www.google.com/kml/ext/2.2">
-    <Document id="19717">
-        <Folder id="19718">
-            <Style id="19722">
-                <IconStyle id="19723">
+    <Document id="20713">
+        <Folder id="20714">
+            <Style id="20718">
+                <IconStyle id="20719">
                     <color>ff0000ff</color>
                     <colorMode>normal</colorMode>
                     <scale>0.8</scale>
                     <heading>0</heading>
-                    <Icon id="19724">
+                    <Icon id="20720">
                         <href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href>
                     </Icon>
                 </IconStyle>
             </Style>
-            <Style id="19728">
-                <IconStyle id="19729">
+            <Style id="20724">
+                <IconStyle id="20725">
                     <color>ff0000ff</color>
                     <colorMode>normal</colorMode>
                     <scale>0.8</scale>
                     <heading>0</heading>
-                    <Icon id="19730">
+                    <Icon id="20726">
                         <href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href>
                     </Icon>
                 </IconStyle>
             </Style>
-            <Style id="19734">
-                <IconStyle id="19735">
+            <Style id="20730">
+                <IconStyle id="20731">
                     <color>ff0000ff</color>
                     <colorMode>normal</colorMode>
                     <scale>0.8</scale>
                     <heading>0</heading>
-                    <Icon id="19736">
+                    <Icon id="20732">
                         <href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href>
                     </Icon>
                 </IconStyle>
             </Style>
-            <Style id="19740">
-                <IconStyle id="19741">
+            <Style id="20736">
+                <IconStyle id="20737">
                     <color>ff0000ff</color>
                     <colorMode>normal</colorMode>
                     <scale>0.8</scale>
                     <heading>0</heading>
-                    <Icon id="19742">
+                    <Icon id="20738">
                         <href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href>
                     </Icon>
                 </IconStyle>
             </Style>
-            <Style id="19746">
-                <IconStyle id="19747">
+            <Style id="20742">
+                <IconStyle id="20743">
                     <color>ff0000ff</color>
                     <colorMode>normal</colorMode>
                     <scale>0.8</scale>
                     <heading>0</heading>
-                    <Icon id="19748">
+                    <Icon id="20744">
+                        <href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href>
+                    </Icon>
+                </IconStyle>
+            </Style>
+            <Style id="20748">
+                <IconStyle id="20749">
+                    <color>ff0000ff</color>
+                    <colorMode>normal</colorMode>
+                    <scale>0.8</scale>
+                    <heading>0</heading>
+                    <Icon id="20750">
+                        <href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href>
+                    </Icon>
+                </IconStyle>
+            </Style>
+            <Style id="20754">
+                <IconStyle id="20755">
+                    <color>ff0000ff</color>
+                    <colorMode>normal</colorMode>
+                    <scale>0.8</scale>
+                    <heading>0</heading>
+                    <Icon id="20756">
+                        <href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href>
+                    </Icon>
+                </IconStyle>
+            </Style>
+            <Style id="20760">
+                <IconStyle id="20761">
+                    <color>ff0000ff</color>
+                    <colorMode>normal</colorMode>
+                    <scale>0.8</scale>
+                    <heading>0</heading>
+                    <Icon id="20762">
+                        <href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href>
+                    </Icon>
+                </IconStyle>
+            </Style>
+            <Style id="20766">
+                <IconStyle id="20767">
+                    <color>ff0000ff</color>
+                    <colorMode>normal</colorMode>
+                    <scale>0.8</scale>
+                    <heading>0</heading>
+                    <Icon id="20768">
+                        <href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href>
+                    </Icon>
+                </IconStyle>
+            </Style>
+            <Style id="20772">
+                <IconStyle id="20773">
+                    <color>ff0000ff</color>
+                    <colorMode>normal</colorMode>
+                    <scale>0.8</scale>
+                    <heading>0</heading>
+                    <Icon id="20774">
+                        <href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href>
+                    </Icon>
+                </IconStyle>
+            </Style>
+            <Style id="20778">
+                <IconStyle id="20779">
+                    <color>ff0000ff</color>
+                    <colorMode>normal</colorMode>
+                    <scale>0.8</scale>
+                    <heading>0</heading>
+                    <Icon id="20780">
+                        <href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href>
+                    </Icon>
+                </IconStyle>
+            </Style>
+            <Style id="20784">
+                <IconStyle id="20785">
+                    <color>ff0000ff</color>
+                    <colorMode>normal</colorMode>
+                    <scale>0.8</scale>
+                    <heading>0</heading>
+                    <Icon id="20786">
+                        <href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href>
+                    </Icon>
+                </IconStyle>
+            </Style>
+            <Style id="20790">
+                <IconStyle id="20791">
+                    <color>ff0000ff</color>
+                    <colorMode>normal</colorMode>
+                    <scale>0.8</scale>
+                    <heading>0</heading>
+                    <Icon id="20792">
+                        <href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href>
+                    </Icon>
+                </IconStyle>
+            </Style>
+            <Style id="20796">
+                <IconStyle id="20797">
+                    <color>ff0000ff</color>
+                    <colorMode>normal</colorMode>
+                    <scale>0.8</scale>
+                    <heading>0</heading>
+                    <Icon id="20798">
+                        <href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href>
+                    </Icon>
+                </IconStyle>
+            </Style>
+            <Style id="20802">
+                <IconStyle id="20803">
+                    <color>ff0000ff</color>
+                    <colorMode>normal</colorMode>
+                    <scale>0.8</scale>
+                    <heading>0</heading>
+                    <Icon id="20804">
+                        <href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href>
+                    </Icon>
+                </IconStyle>
+            </Style>
+            <Style id="20808">
+                <IconStyle id="20809">
+                    <color>ff0000ff</color>
+                    <colorMode>normal</colorMode>
+                    <scale>0.8</scale>
+                    <heading>0</heading>
+                    <Icon id="20810">
                         <href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href>
                     </Icon>
                 </IconStyle>
             </Style>
             <name>BASES V2.bax</name>
-            <Placemark id="19720">
+            <Placemark id="20716">
                 <name>﻿A1</name>
                 <description>&lt;b&gt;UTM:&lt;/b&gt; X 360032.073 | Y 4058819.366 | Z 87.142&lt;br/&gt;&lt;div style='text-align:center;'&gt;S/F&lt;/div&gt;</description>
-                <TimeStamp id="19721">
-                    <when>2026-11-05T21:27:07.364697</when>
+                <TimeStamp id="20717">
+                    <when>2026-11-30T19:05:15.641732</when>
                 </TimeStamp>
-                <styleUrl>#19722</styleUrl>
-                <Point id="19719">
+                <styleUrl>#20718</styleUrl>
+                <Point id="20715">
                     <coordinates>-4.566189324833672,36.66469435717013,87.142</coordinates>
                     <altitudeMode>absolute</altitudeMode>
                 </Point>
             </Placemark>
-            <Placemark id="19726">
+            <Placemark id="20722">
                 <name>A2</name>
                 <description>&lt;b&gt;UTM:&lt;/b&gt; X 360066.553 | Y 4058848.308 | Z 85.346&lt;br/&gt;&lt;div style='text-align:center;'&gt;S/F&lt;/div&gt;</description>
-                <TimeStamp id="19727">
-                    <when>2026-11-05T21:27:07.364697</when>
+                <TimeStamp id="20723">
+                    <when>2026-11-30T19:05:15.641732</when>
                 </TimeStamp>
-                <styleUrl>#19728</styleUrl>
-                <Point id="19725">
+                <styleUrl>#20724</styleUrl>
+                <Point id="20721">
                     <coordinates>-4.565808920333673,36.6649602398373,85.346</coordinates>
                     <altitudeMode>absolute</altitudeMode>
                 </Point>
             </Placemark>
-            <Placemark id="19732">
+            <Placemark id="20728">
                 <name>A3</name>
                 <description>&lt;b&gt;UTM:&lt;/b&gt; X 360095.626 | Y 4058897.124 | Z 82.911&lt;br/&gt;&lt;div style='text-align:center;'&gt;S/F&lt;/div&gt;</description>
-                <TimeStamp id="19733">
-                    <when>2026-11-05T21:27:07.364697</when>
+                <TimeStamp id="20729">
+                    <when>2026-11-30T19:05:15.641732</when>
                 </TimeStamp>
-                <styleUrl>#19734</styleUrl>
-                <Point id="19731">
+                <styleUrl>#20730</styleUrl>
+                <Point id="20727">
                     <coordinates>-4.565492631833673,36.66540441950474,82.911</coordinates>
                     <altitudeMode>absolute</altitudeMode>
                 </Point>
             </Placemark>
-            <Placemark id="19738">
+            <Placemark id="20734">
                 <name>A4</name>
                 <description>&lt;b&gt;UTM:&lt;/b&gt; X 360057.010 | Y 4058886.741 | Z 81.700&lt;br/&gt;&lt;div style='text-align:center;'&gt;S/F&lt;/div&gt;</description>
-                <TimeStamp id="19739">
-                    <when>2026-11-05T21:27:07.364697</when>
+                <TimeStamp id="20735">
+                    <when>2026-11-30T19:05:15.641732</when>
                 </TimeStamp>
-                <styleUrl>#19740</styleUrl>
-                <Point id="19737">
+                <styleUrl>#20736</styleUrl>
+                <Point id="20733">
                     <coordinates>-4.565922693167006,36.66530517350475,81.7</coordinates>
                     <altitudeMode>absolute</altitudeMode>
                 </Point>
             </Placemark>
-            <Placemark id="19744">
+            <Placemark id="20740">
                 <name>A5</name>
                 <description>&lt;b&gt;UTM:&lt;/b&gt; X 360081.746 | Y 4058863.354 | Z 84.440&lt;br/&gt;&lt;div style='text-align:center;'&gt;S/F&lt;/div&gt;</description>
-                <TimeStamp id="19745">
-                    <when>2026-11-05T21:27:07.364697</when>
+                <TimeStamp id="20741">
+                    <when>2026-11-30T19:05:15.641732</when>
                 </TimeStamp>
-                <styleUrl>#19746</styleUrl>
-                <Point id="19743">
+                <styleUrl>#20742</styleUrl>
+                <Point id="20739">
                     <coordinates>-4.565641728333668,36.66509805850428,84.44</coordinates>
+                    <altitudeMode>absolute</altitudeMode>
+                </Point>
+            </Placemark>
+            <Placemark id="20746">
+                <name>A6</name>
+                <description>&lt;b&gt;UTM:&lt;/b&gt; X 360078.101 | Y 4058849.097 | Z 85.038&lt;br/&gt;&lt;div style='text-align:center;'&gt;S/F&lt;/div&gt;</description>
+                <TimeStamp id="20747">
+                    <when>2026-11-30T19:05:15.641732</when>
+                </TimeStamp>
+                <styleUrl>#20748</styleUrl>
+                <Point id="20745">
+                    <coordinates>-4.565679893450537,36.664969049833054,85.03768107836031</coordinates>
+                    <altitudeMode>absolute</altitudeMode>
+                </Point>
+            </Placemark>
+            <Placemark id="20752">
+                <name>A7</name>
+                <description>&lt;b&gt;UTM:&lt;/b&gt; X 360096.416 | Y 4058878.993 | Z 83.738&lt;br/&gt;&lt;div style='text-align:center;'&gt;S/F&lt;/div&gt;</description>
+                <TimeStamp id="20753">
+                    <when>2026-11-30T19:05:15.641732</when>
+                </TimeStamp>
+                <styleUrl>#20754</styleUrl>
+                <Point id="20751">
+                    <coordinates>-4.5654804848505375,36.665241149133514,83.73800624366409</coordinates>
+                    <altitudeMode>absolute</altitudeMode>
+                </Point>
+            </Placemark>
+            <Placemark id="20758">
+                <name>A8</name>
+                <description>&lt;b&gt;UTM:&lt;/b&gt; X 360104.105 | Y 4058904.301 | Z 82.433&lt;br/&gt;&lt;div style='text-align:center;'&gt;S/F&lt;/div&gt;</description>
+                <TimeStamp id="20759">
+                    <when>2026-11-30T19:05:15.641732</when>
+                </TimeStamp>
+                <styleUrl>#20760</styleUrl>
+                <Point id="20757">
+                    <coordinates>-4.565399089150538,36.66547034243392,82.43271118611577</coordinates>
+                    <altitudeMode>absolute</altitudeMode>
+                </Point>
+            </Placemark>
+            <Placemark id="20764">
+                <name>A9</name>
+                <description>&lt;b&gt;UTM:&lt;/b&gt; X 360099.612 | Y 4058916.526 | Z 81.540&lt;br/&gt;&lt;div style='text-align:center;'&gt;S/F&lt;/div&gt;</description>
+                <TimeStamp id="20765">
+                    <when>2026-11-30T19:05:15.641732</when>
+                </TimeStamp>
+                <styleUrl>#20766</styleUrl>
+                <Point id="20763">
+                    <coordinates>-4.565451587250537,36.66557985463413,81.5400007758346</coordinates>
+                    <altitudeMode>absolute</altitudeMode>
+                </Point>
+            </Placemark>
+            <Placemark id="20770">
+                <name>A10</name>
+                <description>&lt;b&gt;UTM:&lt;/b&gt; X 360081.034 | Y 4058923.722 | Z 79.587&lt;br/&gt;&lt;div style='text-align:center;'&gt;S/F&lt;/div&gt;</description>
+                <TimeStamp id="20771">
+                    <when>2026-11-30T19:05:15.641732</when>
+                </TimeStamp>
+                <styleUrl>#20772</styleUrl>
+                <Point id="20769">
+                    <coordinates>-4.565660707850538,36.665641965934434,79.5874961687293</coordinates>
+                    <altitudeMode>absolute</altitudeMode>
+                </Point>
+            </Placemark>
+            <Placemark id="20776">
+                <name>A11</name>
+                <description>&lt;b&gt;UTM:&lt;/b&gt; X 360063.871 | Y 4058923.572 | Z 79.154&lt;br/&gt;&lt;div style='text-align:center;'&gt;S/F&lt;/div&gt;</description>
+                <TimeStamp id="20777">
+                    <when>2026-11-30T19:05:15.641732</when>
+                </TimeStamp>
+                <styleUrl>#20778</styleUrl>
+                <Point id="20775">
+                    <coordinates>-4.565852672550537,36.66563809133447,79.15384287755353</coordinates>
+                    <altitudeMode>absolute</altitudeMode>
+                </Point>
+            </Placemark>
+            <Placemark id="20782">
+                <name>A12</name>
+                <description>&lt;b&gt;UTM:&lt;/b&gt; X 360056.608 | Y 4058904.682 | Z 80.662&lt;br/&gt;&lt;div style='text-align:center;'&gt;S/F&lt;/div&gt;</description>
+                <TimeStamp id="20783">
+                    <when>2026-11-30T19:05:15.641732</when>
+                </TimeStamp>
+                <styleUrl>#20784</styleUrl>
+                <Point id="20781">
+                    <coordinates>-4.565930461250537,36.66546679473411,80.66196130343474</coordinates>
+                    <altitudeMode>absolute</altitudeMode>
+                </Point>
+            </Placemark>
+            <Placemark id="20788">
+                <name>A13</name>
+                <description>&lt;b&gt;UTM:&lt;/b&gt; X 360044.055 | Y 4058877.183 | Z 82.563&lt;br/&gt;&lt;div style='text-align:center;'&gt;S/F&lt;/div&gt;</description>
+                <TimeStamp id="20789">
+                    <when>2026-11-30T19:05:15.641732</when>
+                </TimeStamp>
+                <styleUrl>#20790</styleUrl>
+                <Point id="20787">
+                    <coordinates>-4.566065855950538,36.6652171390336,82.56276335732575</coordinates>
+                    <altitudeMode>absolute</altitudeMode>
+                </Point>
+            </Placemark>
+            <Placemark id="20794">
+                <name>A14</name>
+                <description>&lt;b&gt;UTM:&lt;/b&gt; X 360031.794 | Y 4058858.901 | Z 84.010&lt;br/&gt;&lt;div style='text-align:center;'&gt;S/F&lt;/div&gt;</description>
+                <TimeStamp id="20795">
+                    <when>2026-11-30T19:05:15.641732</when>
+                </TimeStamp>
+                <styleUrl>#20796</styleUrl>
+                <Point id="20793">
+                    <coordinates>-4.5661996661505375,36.66505058243326,84.00983466589516</coordinates>
+                    <altitudeMode>absolute</altitudeMode>
+                </Point>
+            </Placemark>
+            <Placemark id="20800">
+                <name>A15</name>
+                <description>&lt;b&gt;UTM:&lt;/b&gt; X 360011.751 | Y 4058827.634 | Z 86.361&lt;br/&gt;&lt;div style='text-align:center;'&gt;S/F&lt;/div&gt;</description>
+                <TimeStamp id="20801">
+                    <when>2026-11-30T19:05:15.641732</when>
+                </TimeStamp>
+                <styleUrl>#20802</styleUrl>
+                <Point id="20799">
+                    <coordinates>-4.566418151450538,36.66476587163267,86.36073530582185</coordinates>
+                    <altitudeMode>absolute</altitudeMode>
+                </Point>
+            </Placemark>
+            <Placemark id="20806">
+                <name>A16</name>
+                <description>&lt;b&gt;UTM:&lt;/b&gt; X 360011.108 | Y 4058808.253 | Z 87.649&lt;br/&gt;&lt;div style='text-align:center;'&gt;S/F&lt;/div&gt;</description>
+                <TimeStamp id="20807">
+                    <when>2026-11-30T19:05:15.641732</when>
+                </TimeStamp>
+                <styleUrl>#20808</styleUrl>
+                <Point id="20805">
+                    <coordinates>-4.566421807550537,36.66459112603233,87.64896444004111</coordinates>
                     <altitudeMode>absolute</altitudeMode>
                 </Point>
             </Placemark>
