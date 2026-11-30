@@ -1,73 +1,73 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <kml xmlns="http://www.opengis.net/kml/2.2" xmlns:gx="http://www.google.com/kml/ext/2.2">
-    <Document id="10873">
-        <Folder id="10874">
-            <Style id="10878">
-                <IconStyle id="10879">
+    <Document id="11737">
+        <Folder id="11738">
+            <Style id="11742">
+                <IconStyle id="11743">
                     <color>ff0000ff</color>
                     <colorMode>normal</colorMode>
                     <scale>0.8</scale>
                     <heading>0</heading>
-                    <Icon id="10880">
+                    <Icon id="11744">
                         <href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href>
                     </Icon>
                 </IconStyle>
             </Style>
-            <Style id="10884">
-                <IconStyle id="10885">
+            <Style id="11748">
+                <IconStyle id="11749">
                     <color>ff0000ff</color>
                     <colorMode>normal</colorMode>
                     <scale>0.8</scale>
                     <heading>0</heading>
-                    <Icon id="10886">
+                    <Icon id="11750">
                         <href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href>
                     </Icon>
                 </IconStyle>
             </Style>
-            <Style id="10890">
-                <IconStyle id="10891">
+            <Style id="11754">
+                <IconStyle id="11755">
                     <color>ff0000ff</color>
                     <colorMode>normal</colorMode>
                     <scale>0.8</scale>
                     <heading>0</heading>
-                    <Icon id="10892">
+                    <Icon id="11756">
                         <href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href>
                     </Icon>
                 </IconStyle>
             </Style>
             <name>BASES PROYECTO.bax</name>
-            <Placemark id="10876">
+            <Placemark id="11740">
                 <name>1</name>
                 <description>&lt;b&gt;UTM:&lt;/b&gt; X 318512.368 | Y 4046276.331 | Z 395.492&lt;br/&gt;&lt;div style='text-align:center;'&gt;S/F&lt;/div&gt;</description>
-                <TimeStamp id="10877">
-                    <when>2026-11-05T21:27:04.013802</when>
+                <TimeStamp id="11741">
+                    <when>2026-11-30T19:04:13.031759</when>
                 </TimeStamp>
-                <styleUrl>#10878</styleUrl>
-                <Point id="10875">
+                <styleUrl>#11742</styleUrl>
+                <Point id="11739">
                     <coordinates>-5.027584685205918,36.54467598563277,395.492</coordinates>
                     <altitudeMode>absolute</altitudeMode>
                 </Point>
             </Placemark>
-            <Placemark id="10882">
+            <Placemark id="11746">
                 <name>2</name>
                 <description>&lt;b&gt;UTM:&lt;/b&gt; X 318505.877 | Y 4046160.557 | Z 383.884&lt;br/&gt;&lt;div style='text-align:center;'&gt;S/F&lt;/div&gt;</description>
-                <TimeStamp id="10883">
-                    <when>2026-11-05T21:27:04.013802</when>
+                <TimeStamp id="11747">
+                    <when>2026-11-30T19:04:13.031759</when>
                 </TimeStamp>
-                <styleUrl>#10884</styleUrl>
-                <Point id="10881">
+                <styleUrl>#11748</styleUrl>
+                <Point id="11745">
                     <coordinates>-5.027629910560664,36.543631691392775,383.884</coordinates>
                     <altitudeMode>absolute</altitudeMode>
                 </Point>
             </Placemark>
-            <Placemark id="10888">
+            <Placemark id="11752">
                 <name>3</name>
                 <description>&lt;b&gt;UTM:&lt;/b&gt; X 318489.636 | Y 4046165.744 | Z 383.213&lt;br/&gt;&lt;div style='text-align:center;'&gt;S/F&lt;/div&gt;</description>
-                <TimeStamp id="10889">
-                    <when>2026-11-05T21:27:04.013802</when>
+                <TimeStamp id="11753">
+                    <when>2026-11-30T19:04:13.031759</when>
                 </TimeStamp>
-                <styleUrl>#10890</styleUrl>
-                <Point id="10887">
+                <styleUrl>#11754</styleUrl>
+                <Point id="11751">
                     <coordinates>-5.027812471188726,36.54367533876057,383.213</coordinates>
                     <altitudeMode>absolute</altitudeMode>
                 </Point>
