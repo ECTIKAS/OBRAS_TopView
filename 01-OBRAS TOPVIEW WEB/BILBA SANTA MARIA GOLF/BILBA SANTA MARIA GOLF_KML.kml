@@ -1,100 +1,123 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <kml xmlns="http://www.opengis.net/kml/2.2" xmlns:gx="http://www.google.com/kml/ext/2.2">
-    <Document id="4447">
-        <Folder id="4448">
+    <Document id="4717">
+        <Folder id="4718">
             <name>A2.bax</name>
         </Folder>
-        <Folder id="4449">
-            <Style id="4453">
-                <IconStyle id="4454">
+        <Folder id="4719">
+            <Style id="4723">
+                <IconStyle id="4724">
                     <color>ffe500ff</color>
                     <colorMode>normal</colorMode>
                     <scale>0.8</scale>
                     <heading>0</heading>
-                    <Icon id="4455">
+                    <Icon id="4725">
                         <href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href>
                     </Icon>
                 </IconStyle>
             </Style>
-            <Style id="4459">
-                <IconStyle id="4460">
+            <Style id="4729">
+                <IconStyle id="4730">
                     <color>ffe500ff</color>
                     <colorMode>normal</colorMode>
                     <scale>0.8</scale>
                     <heading>0</heading>
-                    <Icon id="4461">
+                    <Icon id="4731">
                         <href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href>
                     </Icon>
                 </IconStyle>
             </Style>
-            <Style id="4465">
-                <IconStyle id="4466">
+            <Style id="4735">
+                <IconStyle id="4736">
                     <color>ffe500ff</color>
                     <colorMode>normal</colorMode>
                     <scale>0.8</scale>
                     <heading>0</heading>
-                    <Icon id="4467">
+                    <Icon id="4737">
                         <href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href>
                     </Icon>
                 </IconStyle>
             </Style>
-            <Style id="4471">
-                <IconStyle id="4472">
+            <Style id="4741">
+                <IconStyle id="4742">
                     <color>ffe500ff</color>
                     <colorMode>normal</colorMode>
                     <scale>0.8</scale>
                     <heading>0</heading>
-                    <Icon id="4473">
+                    <Icon id="4743">
+                        <href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href>
+                    </Icon>
+                </IconStyle>
+            </Style>
+            <Style id="4747">
+                <IconStyle id="4748">
+                    <color>ffe500ff</color>
+                    <colorMode>normal</colorMode>
+                    <scale>0.8</scale>
+                    <heading>0</heading>
+                    <Icon id="4749">
                         <href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href>
                     </Icon>
                 </IconStyle>
             </Style>
             <name>ntrip.bax</name>
-            <Placemark id="4451">
+            <Placemark id="4721">
                 <name>A1</name>
                 <description>&lt;b&gt;UTM:&lt;/b&gt; X 340722.058 | Y 4042042.087 | Z 71.553&lt;br/&gt;&lt;div style='text-align:center;'&gt;S/F&lt;/div&gt;</description>
-                <TimeStamp id="4452">
-                    <when>2026-11-05T21:26:58.046058</when>
+                <TimeStamp id="4722">
+                    <when>2026-11-30T18:58:43.597243</when>
                 </TimeStamp>
-                <styleUrl>#4453</styleUrl>
-                <Point id="4450">
+                <styleUrl>#4723</styleUrl>
+                <Point id="4720">
                     <coordinates>-4.778699188167016,36.51048260564465,71.55308988178358</coordinates>
                     <altitudeMode>absolute</altitudeMode>
                 </Point>
             </Placemark>
-            <Placemark id="4457">
+            <Placemark id="4727">
                 <name>A2</name>
                 <description>&lt;b&gt;UTM:&lt;/b&gt; X 340734.696 | Y 4042031.058 | Z 119.050&lt;br/&gt;&lt;div style='text-align:center;'&gt;S/F&lt;/div&gt;</description>
-                <TimeStamp id="4458">
-                    <when>2026-11-05T21:26:58.046058</when>
+                <TimeStamp id="4728">
+                    <when>2026-11-30T18:58:43.597243</when>
                 </TimeStamp>
-                <styleUrl>#4459</styleUrl>
-                <Point id="4456">
+                <styleUrl>#4729</styleUrl>
+                <Point id="4726">
                     <coordinates>-4.778555844467494,36.51038532860043,119.04966972805559</coordinates>
                     <altitudeMode>absolute</altitudeMode>
                 </Point>
             </Placemark>
-            <Placemark id="4463">
+            <Placemark id="4733">
                 <name>NTRIPA2</name>
                 <description>&lt;b&gt;UTM:&lt;/b&gt; X 340734.197 | Y 4042030.438 | Z 118.632&lt;br/&gt;&lt;div style='text-align:center;'&gt;S/F&lt;/div&gt;</description>
-                <TimeStamp id="4464">
-                    <when>2026-11-05T21:26:58.046058</when>
+                <TimeStamp id="4734">
+                    <when>2026-11-30T18:58:43.597243</when>
                 </TimeStamp>
-                <styleUrl>#4465</styleUrl>
-                <Point id="4462">
+                <styleUrl>#4735</styleUrl>
+                <Point id="4732">
                     <coordinates>-4.778561288267494,36.510379663200446,118.63192497929558</coordinates>
                     <altitudeMode>absolute</altitudeMode>
                 </Point>
             </Placemark>
-            <Placemark id="4469">
+            <Placemark id="4739">
                 <name>NTRIPA1</name>
                 <description>&lt;b&gt;UTM:&lt;/b&gt; X 340721.523 | Y 4042041.434 | Z 118.678&lt;br/&gt;&lt;div style='text-align:center;'&gt;S/F&lt;/div&gt;</description>
-                <TimeStamp id="4470">
-                    <when>2026-11-05T21:26:58.046058</when>
+                <TimeStamp id="4740">
+                    <when>2026-11-30T18:58:43.597243</when>
                 </TimeStamp>
-                <styleUrl>#4471</styleUrl>
-                <Point id="4468">
+                <styleUrl>#4741</styleUrl>
+                <Point id="4738">
                     <coordinates>-4.7787050254674925,36.51047663080057,118.6782999528572</coordinates>
+                    <altitudeMode>absolute</altitudeMode>
+                </Point>
+            </Placemark>
+            <Placemark id="4745">
+                <name>A3</name>
+                <description>&lt;b&gt;UTM:&lt;/b&gt; X 340736.701 | Y 4042018.531 | Z 71.873&lt;br/&gt;&lt;div style='text-align:center;'&gt;S/F&lt;/div&gt;</description>
+                <TimeStamp id="4746">
+                    <when>2026-11-30T18:58:43.597243</when>
+                </TimeStamp>
+                <styleUrl>#4747</styleUrl>
+                <Point id="4744">
+                    <coordinates>-4.778530886667015,36.510272785811054,71.8729071088434</coordinates>
                     <altitudeMode>absolute</altitudeMode>
                 </Point>
             </Placemark>
