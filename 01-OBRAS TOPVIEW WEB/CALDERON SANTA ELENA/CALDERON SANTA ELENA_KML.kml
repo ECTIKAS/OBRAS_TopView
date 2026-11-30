@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kml xmlns="http://www.opengis.net/kml/2.2" xmlns:gx="http://www.google.com/kml/ext/2.2">
+    <Document id="5495">
+        <Folder id="5496">
+            <Style id="5500">
+                <IconStyle id="5501">
+                    <color>ff0000ff</color>
+                    <colorMode>normal</colorMode>
+                    <scale>0.8</scale>
+                    <heading>0</heading>
+                    <Icon id="5502">
+                        <href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href>
+                    </Icon>
+                </IconStyle>
+            </Style>
+            <Style id="5506">
+                <IconStyle id="5507">
+                    <color>ff0000ff</color>
+                    <colorMode>normal</colorMode>
+                    <scale>0.8</scale>
+                    <heading>0</heading>
+                    <Icon id="5508">
+                        <href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href>
+                    </Icon>
+                </IconStyle>
+            </Style>
+            <name>BASES V1.bax</name>
+            <Placemark id="5498">
+                <name>A1</name>
+                <description>&lt;b&gt;UTM:&lt;/b&gt; X 354374.818 | Y 4046075.809 | Z 26.835&lt;br/&gt;&lt;div style='text-align:center;'&gt;S/F&lt;/div&gt;</description>
+                <TimeStamp id="5499">
+                    <when>2026-11-30T18:58:58.516416</when>
+                </TimeStamp>
+                <styleUrl>#5500</styleUrl>
+                <Point id="5497">
+                    <coordinates>-4.627054745050443,36.54900820143418,26.835180955492888</coordinates>
+                    <altitudeMode>absolute</altitudeMode>
+                </Point>
+            </Placemark>
+            <Placemark id="5504">
+                <name>A2</name>
+                <description>&lt;b&gt;UTM:&lt;/b&gt; X 354353.252 | Y 4046125.526 | Z 27.350&lt;br/&gt;&lt;div style='text-align:center;'&gt;S/F&lt;/div&gt;</description>
+                <TimeStamp id="5505">
+                    <when>2026-11-30T18:58:58.516416</when>
+                </TimeStamp>
+                <styleUrl>#5506</styleUrl>
+                <Point id="5503">
+                    <coordinates>-4.627305000883778,36.549452936934664,27.34994707755439</coordinates>
+                    <altitudeMode>absolute</altitudeMode>
+                </Point>
+            </Placemark>
+        </Folder>
+    </Document>
+</kml>
