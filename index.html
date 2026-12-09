@@ -92,7 +92,7 @@
         .btn-toggle-detalles { display: block; width: 100%; padding: 8px; margin-top: 4px; background-color: rgba(43, 87, 151, 0.95); color: white; border: 1px solid #ffffff; border-radius: 6px; font-weight: bold; font-size: 12px; cursor: pointer; text-align: center; }
         .detalles-completos { display: none; margin-top: 8px; padding: 8px; border-top: 1px dashed rgba(255,255,255,0.4); background: rgba(20, 20, 25, 0.9); color: #ffffff; border-radius: 6px; font-size: 12px; max-height: 200px; overflow-y: auto; }
         .detalles-completos.show { display: block; }
-        .detalles-completos p { margin: 4px 0; }
+        .detalles-completos p { margin: 4px 0; word-break: break-word; }
 
         /* Marcador unificado (pin pequeño + etiqueta ligera) */
         .custom-pin {
@@ -271,6 +271,35 @@
 
         const mapElement = document.getElementById('map');
 
+        function escapeHtml(texto) {
+            return String(texto ?? "")
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#39;");
+        }
+
+        function obtenerCampo(obj, ...claves) {
+            if (!obj || typeof obj !== 'object') return "";
+            for (const clave of claves) {
+                if (obj[clave] !== undefined && obj[clave] !== null && String(obj[clave]).trim() !== "") {
+                    return String(obj[clave]).trim();
+                }
+            }
+            const mapaMinusculas = {};
+            for (const k of Object.keys(obj)) {
+                mapaMinusculas[k.toLowerCase().replace(/\s+/g, "_")] = obj[k];
+            }
+            for (const clave of claves) {
+                const norm = clave.toLowerCase().replace(/\s+/g, "_");
+                if (mapaMinusculas[norm] !== undefined && mapaMinusculas[norm] !== null && String(mapaMinusculas[norm]).trim() !== "") {
+                    return String(mapaMinusculas[norm]).trim();
+                }
+            }
+            return "";
+        }
+
         function actualizarVisibilidadEtiquetas() {
             const zoomActual = map.getZoom();
             const mostrar = zoomActual >= ZOOM_MIN_ETIQUETAS && zoomActual <= ZOOM_MAX_ETIQUETAS;
@@ -331,11 +360,10 @@
             }, 300);
         }
 
-        function utmToLatLon(x, y) {
+        function utmToLatLon(x, y, zone = 30) {
             let k0 = 0.9996;
             let a = 6378137.0;
             let eccSquared = 0.00669438;
-            let zone = 30;
             let falseing = 500000.0;
             let x_val = x - falseing;
             let y_val = y;
@@ -364,12 +392,13 @@
         function parsearCoordenadasParcela(gmlDxfText) {
             if (!gmlDxfText) return [];
             let puntos = [];
-            let regex = /(-?\d{6,7}\.\d+)[,\s]+(-?\d{6,7}\.\d+)/g;
+            let regex = /(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)/g;
             let match;
             while ((match = regex.exec(gmlDxfText)) !== null) {
                 let x = parseFloat(match[1]);
                 let y = parseFloat(match[2]);
-                if (x > 10000 && y > 100000) {
+                if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
+                if (x >= 100000 && x <= 950000 && y >= 3800000 && y <= 4900000) {
                     let latLon = utmToLatLon(x, y);
                     if (latLon.lat >= -90 && latLon.lat <= 90 && latLon.lng >= -180 && latLon.lng <= 180) {
                         puntos.push([latLon.lat, latLon.lng]);
@@ -433,7 +462,7 @@
                     let etiquetaTop = L.marker(centroNorte, {
                         icon: L.divIcon({
                             className: 'parcela-top-label',
-                            html: `📍 ${nombreObra} (Bases Activas)`,
+                            html: `📍 ${escapeHtml(nombreObra)} (Bases Activas)`,
                             iconAnchor: [70, 35]
                         })
                     });
@@ -504,7 +533,7 @@
                 weight: 3,
                 fillColor: '#00ff00',
                 fillOpacity: 0.25
-            }).bindPopup(`<b>Parcela:</b> ${nombreObra}`);
+            }).bindPopup(`<b>Parcela:</b> ${escapeHtml(nombreObra)}`);
 
             poligono.on('click', () => {
                 toggleBasesKml(kmlUrl, nombreObra, poligono);
@@ -514,16 +543,28 @@
             parcelasGroup.addLayer(poligono);
         }
 
-        function extraerCoordenadas(txt, coordsObra) {
+        function extraerCoordenadas(ubicacionTxt, coordsObra) {
             if (coordsObra && typeof coordsObra === 'string') {
-                let mCoord = coordsObra.match(/(-?\d+\.\d+)[,\s]+(-?\d+\.\d+)/);
+                let limpia = coordsObra.replace(/,/g, '.');
+                let matchUtm = limpia.match(/(-?\d{6}(?:\.\d+)?)\s*[,;\s]+\s*(-?\d{7}(?:\.\d+)?)/);
+                if (matchUtm) {
+                    let x = parseFloat(matchUtm[1]);
+                    let y = parseFloat(matchUtm[2]);
+                    if (Number.isFinite(x) && Number.isFinite(y)) {
+                        return utmToLatLon(x, y);
+                    }
+                }
+                let mCoord = coordsObra.match(/(-?\d+(?:\.\d+)?)\s*[,;\s]+\s*(-?\d+(?:\.\d+)?)/);
                 if (mCoord) {
                     let v1 = parseFloat(mCoord[1]), v2 = parseFloat(mCoord[2]);
                     if (Math.abs(v1) <= 90 && Math.abs(v2) <= 180) return { lat: v1, lng: v2 };
                 }
             }
-            if (txt && typeof txt === 'string') {
-                let m = txt.match(/query=(-?\d+\.\d+),(-?\d+\.\d+)/) || txt.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/) || txt.match(/3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/);
+            if (ubicacionTxt && typeof ubicacionTxt === 'string') {
+                let m = ubicacionTxt.match(/[?&]q=(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/)
+                    || ubicacionTxt.match(/query=(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/)
+                    || ubicacionTxt.match(/@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/)
+                    || ubicacionTxt.match(/3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/);
                 if (m) return { lat: parseFloat(m[1]), lng: parseFloat(m[2]) };
             }
             return null;
@@ -679,7 +720,7 @@
                 let detalleMap = {};
                 if (Array.isArray(listDetalle)) {
                     for (let d of listDetalle) {
-                        let nom = (d.nombre_de_obra || d.nombre_obra || "").trim();
+                        let nom = obtenerCampo(d, "nombre_de_obra", "nombre_obra", "NOMBRE_OBRA", "NOMBRE DE OBRA");
                         if (nom) detalleMap[nom] = d;
                     }
                 }
@@ -693,66 +734,100 @@
 
                 for (let obra of listResumen) {
                     try {
-                        let nombreObra = (obra.nombre_obra || "").trim();
+                        let idObra = obtenerCampo(obra, "ID", "id");
+                        let nombreObra = obtenerCampo(obra, "NOMBRE_OBRA", "nombre_obra");
+                        let ubicacionObra = obtenerCampo(obra, "UBICACION", "ubicacion", "enlace_maps");
+                        let coordsObra = obtenerCampo(obra, "COORDENADAS OBRA", "coordenadas_obra");
+                        let gmlDxfObra = obtenerCampo(obra, "GML_DXF", "gml_dxf");
+
                         if (!nombreObra) continue;
 
-                        let coords = extraerCoordenadas(obra.ubicacion, obra.coordenadas_obra);
-                        let latLng = coords || { lat: 36.7213 + (Math.random() - 0.5) * 0.08, lng: -4.4214 + (Math.random() - 0.5) * 0.08 };
-                        let keyId = `obra_${obra.id || Math.random().toString(36).substring(7)}`;
+                        let coords = extraerCoordenadas(ubicacionObra, coordsObra);
+                        if (!coords) continue;
 
-                        boundsGlobal.extend([latLng.lat, latLng.lng]);
+                        let keyId = `obra_${idObra || nombreObra}_${Math.random().toString(36).substring(7)}`.replace(/[^a-zA-Z0-9_-]/g, "_");
+
+                        boundsGlobal.extend([coords.lat, coords.lng]);
                         let detalleObra = detalleMap[nombreObra] || {};
 
-                        let kmlGithubRaw = `${GITHUB_BASE_RAW}/${encodeURIComponent(nombreObra)}/${encodeURIComponent(nombreObra)}_KML.kml`;
-                        let kmzGithubRaw = `${GITHUB_BASE_RAW}/${encodeURIComponent(nombreObra)}/${encodeURIComponent(nombreObra)}_KMZ.kmz`;
+                        let kmlUrl = obtenerCampo(detalleObra, "kml", "KML") || `${GITHUB_BASE_RAW}/${encodeURIComponent(nombreObra)}/${encodeURIComponent(nombreObra)}_KML.kml`;
+                        let kmzUrl = obtenerCampo(detalleObra, "kmz", "KMZ") || `${GITHUB_BASE_RAW}/${encodeURIComponent(nombreObra)}/${encodeURIComponent(nombreObra)}_KMZ.kmz`;
                         let dxfGithubRaw = `${GITHUB_BASE_RAW}/${encodeURIComponent(nombreObra)}/${encodeURIComponent(nombreObra)}.dxf`;
                         let gmlGithubRaw = `${GITHUB_BASE_RAW}/${encodeURIComponent(nombreObra)}/${encodeURIComponent(nombreObra)}.gml`;
 
+                        let codigoObra = obtenerCampo(detalleObra, "codigo_obra", "CODIGO OBRA");
+                        let formaParte = obtenerCampo(detalleObra, "forma_de_parte", "FORMA DE PARTE");
+                        let encargado = obtenerCampo(detalleObra, "encargado", "ENCARGADO");
+                        let jefeObra = obtenerCampo(detalleObra, "jefe_obra", "JEFE OBRA");
+                        let capataz = obtenerCampo(detalleObra, "capataz", "CAPATAZ");
+                        let directorObra = obtenerCampo(detalleObra, "director_obra", "DIRECTOR OBRA");
+                        let replanteador = obtenerCampo(detalleObra, "replanteador", "REPLANTEADOR");
+                        let ayudante = obtenerCampo(detalleObra, "ayudante", "AYUDANTE");
+                        let anotacionObra = obtenerCampo(detalleObra, "anotacion_obra", "ANOTACION OBRA");
+                        let historial = obtenerCampo(detalleObra, "historial", "HISTORIAL");
+                        let notas = obtenerCampo(detalleObra, "notas", "NOTAS");
+                        let dondeComer = obtenerCampo(detalleObra, "donde_comer", "DONDE COMER");
+
                         let combinedIcon = L.divIcon({
                             className: 'custom-pin',
-                            html: `<div class="pin-wrapper">${pinSvgSmall}<span class="map-label">${nombreObra}</span></div>`,
+                            html: `<div class="pin-wrapper">${pinSvgSmall}<span class="map-label">${escapeHtml(nombreObra)}</span></div>`,
                             iconSize: [20, 27],
                             iconAnchor: [10, 27],
                             popupAnchor: [0, -25]
                         });
 
-                        let marker = L.marker([latLng.lat, latLng.lng], { icon: combinedIcon });
+                        let marker = L.marker([coords.lat, coords.lng], { icon: combinedIcon });
 
                         let popupHtml = `
                             <div class="popup-card">
-                                <div class="popup-title">🏗️ ${nombreObra}</div>
+                                <div class="popup-title" title="${escapeHtml(nombreObra)}">🏗️ ${escapeHtml(nombreObra)}</div>
                                 
-                                ${obra.ubicacion ? `<a href="${obra.ubicacion}" target="_blank" class="pill-btn">📍 UBICACIÓN</a>` : ''}
+                                ${ubicacionObra ? `<a href="${escapeHtml(ubicacionObra)}" target="_blank" rel="noopener noreferrer" class="pill-btn">📍 UBICACIÓN</a>` : ''}
                                 
-                                <a href="javascript:void(0);" onclick="descargarArchivo('${kmzGithubRaw}', '${nombreObra}_KMZ.kmz')" class="pill-btn">≡ BASES</a>
+                                <a href="javascript:void(0);" class="pill-btn btn-descargar-kmz" data-key="${keyId}">≡ BASES</a>
                                 
-                                <a href="javascript:void(0);" onclick="descargarParcelaCompleta('${dxfGithubRaw}', '${gmlGithubRaw}', '${nombreObra}')" class="pill-btn">◇ PARCELA</a>
+                                <a href="javascript:void(0);" class="pill-btn btn-descargar-parcela" data-key="${keyId}">◇ PARCELA</a>
                                 
-                                ${detalleObra.donde_comer ? `<div class="pill-btn" title="${detalleObra.donde_comer}">🍽️ COMER</div>` : ''}
+                                ${dondeComer ? `<div class="pill-btn" title="${escapeHtml(dondeComer)}">🍽️ COMER</div>` : ''}
 
-                                <button class="btn-toggle-detalles" onclick="let el = document.getElementById('det_${keyId}'); el.classList.toggle('show'); this.innerText = el.classList.contains('show') ? '▲ Ocultar datos' : '📋 Ver todos los datos';">📋 Ver todos los datos</button>
+                                <button type="button" class="btn-toggle-detalles" onclick="let el = document.getElementById('det_${keyId}'); el.classList.toggle('show'); this.innerText = el.classList.contains('show') ? '▲ Ocultar datos' : '📋 Ver todos los datos';">📋 Ver todos los datos</button>
                                 
                                 <div id="det_${keyId}" class="detalles-completos">
-                                    <p><strong>ID Resumen:</strong> ${obra.id || "-"}</p>
-                                    <p><strong>Coordenadas:</strong> ${obra.coordenadas_obra || "-"}</p>
-                                    <p><strong>Encargado:</strong> ${detalleObra.encargado || "-"}</p>
-                                    <p><strong>Jefe de Obra:</strong> ${detalleObra.jefe_obra || "-"}</p>
-                                    <p><strong>Capataz:</strong> ${detalleObra.capataz || "-"}</p>
-                                    <p><strong>Director Obra:</strong> ${detalleObra.director_obra || "-"}</p>
-                                    <p><strong>Replanteador:</strong> ${detalleObra.replanteador || "-"}</p>
-                                    <p><strong>Ayudante:</strong> ${detalleObra.ayudante || "-"}</p>
-                                    <p><strong>Anotaciones:</strong> ${detalleObra.anotacion_obra || "-"}</p>
-                                    <p><strong>Historial:</strong> ${detalleObra.historial || "-"}</p>
-                                    <p><strong>Notas:</strong> ${detalleObra.notas || "-"}</p>
-                                    <p><strong>Dónde Comer:</strong> ${detalleObra.donde_comer || "-"}</p>
+                                    <p><strong>ID:</strong> ${escapeHtml(idObra || "-")}</p>
+                                    <p><strong>Coordenadas:</strong> ${escapeHtml(coordsObra || "-")}</p>
+                                    <p><strong>Código Obra:</strong> ${escapeHtml(codigoObra || "-")}</p>
+                                    <p><strong>Forma de Parte:</strong> ${escapeHtml(formaParte || "-")}</p>
+                                    <p><strong>Encargado:</strong> ${escapeHtml(encargado || "-")}</p>
+                                    <p><strong>Jefe de Obra:</strong> ${escapeHtml(jefeObra || "-")}</p>
+                                    <p><strong>Capataz:</strong> ${escapeHtml(capataz || "-")}</p>
+                                    <p><strong>Director Obra:</strong> ${escapeHtml(directorObra || "-")}</p>
+                                    <p><strong>Replanteador:</strong> ${escapeHtml(replanteador || "-")}</p>
+                                    <p><strong>Ayudante:</strong> ${escapeHtml(ayudante || "-")}</p>
+                                    <p><strong>Anotaciones:</strong> ${escapeHtml(anotacionObra || "-")}</p>
+                                    <p><strong>Historial:</strong> ${escapeHtml(historial || "-")}</p>
+                                    <p><strong>Notas:</strong> ${escapeHtml(notas || "-")}</p>
+                                    ${dondeComer ? `<p><strong>Dónde Comer:</strong> ${escapeHtml(dondeComer)}</p>` : ''}
                                 </div>
                             </div>
                         `;
 
                         marker.bindPopup(popupHtml);
 
+                        marker.on('popupopen', (e) => {
+                            const popupNode = e.popup.getElement();
+                            if (!popupNode) return;
+                            const btnKmz = popupNode.querySelector('.btn-descargar-kmz');
+                            const btnParcela = popupNode.querySelector('.btn-descargar-parcela');
+                            if (btnKmz) {
+                                btnKmz.onclick = () => descargarArchivo(kmzUrl, `${nombreObra}_KMZ.kmz`);
+                            }
+                            if (btnParcela) {
+                                btnParcela.onclick = () => descargarParcelaCompleta(dxfGithubRaw, gmlGithubRaw, nombreObra);
+                            }
+                        });
+
                         marker.on('click', () => {
-                            viajarAObra(latLng.lat, latLng.lng, keyId, obra.gml_dxf, nombreObra, kmlGithubRaw);
+                            viajarAObra(coords.lat, coords.lng, keyId, gmlDxfObra, nombreObra, kmlUrl);
                         });
 
                         marker.on('contextmenu', (e) => {
@@ -765,7 +840,15 @@
                             marker.openPopup();
                         });
 
-                        datosUbicacionesMenu[keyId] = { lat: latLng.lat, lng: latLng.lng, marker, gmlDxf: obra.gml_dxf, nombre: nombreObra, kmlUrl: kmlGithubRaw, keyId };
+                        datosUbicacionesMenu[keyId] = {
+                            lat: coords.lat,
+                            lng: coords.lng,
+                            marker,
+                            gmlDxf: gmlDxfObra,
+                            nombre: nombreObra,
+                            kmlUrl,
+                            keyId
+                        };
                         obrasGroup.addLayer(marker);
 
                         menuOpts.push({ keyId, nombre: nombreObra });
@@ -775,14 +858,23 @@
                 }
 
                 menuOpts.sort((a, b) => a.nombre.localeCompare(b.nombre, 'es', { sensitivity: 'base' }));
-                
-                document.getElementById('custom-dropdown-list').innerHTML = menuOpts.map(o => `
-                    <li id="opt_${o.keyId}" class="dropdown-item" onclick="
-                        let d = datosUbicacionesMenu['${o.keyId}'];
-                        viajarAObra(d.lat, d.lng, d.keyId, d.gmlDxf, d.nombre, d.kmlUrl);
-                        document.getElementById('custom-dropdown-list').classList.remove('show');
-                    ">${o.nombre}</li>
-                `).join('');
+
+                const listaDropdown = document.getElementById('custom-dropdown-list');
+                listaDropdown.innerHTML = "";
+                for (const o of menuOpts) {
+                    const li = document.createElement('li');
+                    li.id = `opt_${o.keyId}`;
+                    li.className = 'dropdown-item';
+                    li.textContent = o.nombre;
+                    li.onclick = () => {
+                        const d = datosUbicacionesMenu[o.keyId];
+                        if (d) {
+                            viajarAObra(d.lat, d.lng, d.keyId, d.gmlDxf, d.nombre, d.kmlUrl);
+                        }
+                        listaDropdown.classList.remove('show');
+                    };
+                    listaDropdown.appendChild(li);
+                }
                 
                 if (boundsGlobal.isValid()) {
                     map.fitBounds(boundsGlobal, { padding: [50, 50], animate: false });
