@@ -222,9 +222,10 @@
         .dropdown-header { background: rgba(255, 255, 255, 0.95); padding: 10px 14px; border-radius: 8px; box-shadow: 0 2px 6px rgba(0,0,0,0.3); font-weight: bold; color: #1a1a2e; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 12px; border: 1px solid #b0b0b0; white-space: nowrap; font-size: 14px; }
         .dropdown-list { display: none; position: absolute; top: 100%; left: 0; min-width: 100%; width: max-content; max-height: calc(100vh - 80px); overflow-y: auto; list-style: none; padding: 2px 0; margin: 4px 0 0 0; background: white; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.35); border: 1px solid #ccc; -webkit-overflow-scrolling: touch; z-index: 1501; }
         .dropdown-list.show { display: block; }
-        .dropdown-item { padding: 7px 14px; cursor: pointer; border-bottom: 1px solid #f0f0f0; color: #1a1a2e; font-weight: 600; font-size: 12.5px; line-height: 1.25; white-space: nowrap; }
+        .dropdown-item { padding: 7px 14px; cursor: pointer; border-bottom: 1px solid #f0f0f0; color: #1a1a2e; font-weight: 600; font-size: 12.5px; line-height: 1.25; white-space: nowrap; transition: background-color 0.15s ease, color 0.15s ease; }
         .dropdown-item:last-child { border-bottom: none; }
         .dropdown-item:active { background-color: #f2f5f9; }
+        .dropdown-item.selected { background-color: #dbeafe; color: #0f294a; font-weight: 700; box-shadow: inset 3px 0 0 #2b5797; }
         
         .btn-flotante { position: absolute; z-index: 1000; background: white; color: #1a1a2e; border: 2px solid rgba(0,0,0,0.2); padding: 10px 16px; border-radius: 8px; font-weight: bold; font-size: 14px; cursor: pointer; box-shadow: 0 2px 6px rgba(0,0,0,0.3); white-space: nowrap; }
         .btn-flotante.activo { background: #1a1a2e; color: #ffffff; border-color: #ffffff; }
@@ -418,6 +419,19 @@
             return "";
         }
 
+        function marcarObraSeleccionadaEnDropdown(keyId) {
+            const listaDropdown = document.getElementById('custom-dropdown-list');
+            if (!listaDropdown) return;
+            const items = listaDropdown.querySelectorAll('.dropdown-item');
+            items.forEach(el => el.classList.remove('selected'));
+            if (keyId) {
+                const seleccionado = document.getElementById(`opt_${keyId}`);
+                if (seleccionado) {
+                    seleccionado.classList.add('selected');
+                }
+            }
+        }
+
         function actualizarVisibilidadEtiquetasCirculos() {
             const zoomActual = map.getZoom();
             let cercaDelMarcador = zoomActual >= ZOOM_MIN_ETIQUETAS_CIRCULOS;
@@ -462,6 +476,7 @@
         function verTodo() {
             limpiarSeleccionAnterior();
             obraSeleccionadaId = null;
+            marcarObraSeleccionadaEnDropdown(null);
             document.getElementById('dropdown-title').innerText = '📍 Seleccionar Obra...';
 
             if (boundsGlobal.isValid()) {
@@ -651,6 +666,7 @@
                 map.off('moveend', vueloPendienteHandler);
                 vueloPendienteHandler = null;
             }
+            marcarObraSeleccionadaEnDropdown(keyId);
             document.getElementById('dropdown-title').innerText = `📍 ${nombreObra}`;
 
             map.stop();
@@ -1109,6 +1125,7 @@
                             if (obraSeleccionadaId !== keyId) {
                                 limpiarSeleccionAnterior();
                                 obraSeleccionadaId = keyId;
+                                marcarObraSeleccionadaEnDropdown(keyId);
                                 document.getElementById('dropdown-title').innerText = `📍 ${nombreObra}`;
                             }
                             marker.openPopup();
