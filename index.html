@@ -75,6 +75,35 @@
             white-space: nowrap;
         }
 
+        /* Etiqueta en el borde de cada círculo GPS */
+        .gps-edge-label-wrapper {
+            background: transparent !important;
+            border: none !important;
+        }
+        .gps-edge-label {
+            position: relative;
+            transform: translate(-50%, -50%);
+            background: rgba(15, 18, 28, 0.9);
+            color: #ffffff;
+            border: 1px solid rgba(255, 255, 255, 0.85);
+            border-radius: 10px;
+            padding: 2px 7px;
+            font-size: 11px;
+            font-weight: bold;
+            white-space: nowrap;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.55);
+            cursor: pointer;
+            pointer-events: auto;
+            text-align: center;
+            line-height: 1.2;
+        }
+        .gps-edge-sub {
+            display: block;
+            font-size: 9px;
+            font-weight: normal;
+            opacity: 0.88;
+        }
+
         /* Etiqueta inferior de la parcela al acercar el zoom */
         .parcela-bottom-label {
             background: rgba(20, 20, 25, 0.88) !important;
@@ -131,10 +160,10 @@
         .dropdown-item { padding: 12px 16px; cursor: pointer; border-bottom: 1px solid #f0f0f0; color: #1a1a2e; font-weight: 600; white-space: nowrap; }
         .dropdown-item:active { background-color: #f2f5f9; }
         
-        .btn-flotante { position: absolute; bottom: 30px; z-index: 1000; background: white; color: #1a1a2e; border: 2px solid rgba(0,0,0,0.2); padding: 10px 16px; border-radius: 8px; font-weight: bold; font-size: 14px; cursor: pointer; box-shadow: 0 2px 6px rgba(0,0,0,0.3); }
+        .btn-flotante { position: absolute; z-index: 1000; background: white; color: #1a1a2e; border: 2px solid rgba(0,0,0,0.2); padding: 10px 16px; border-radius: 8px; font-weight: bold; font-size: 14px; cursor: pointer; box-shadow: 0 2px 6px rgba(0,0,0,0.3); white-space: nowrap; }
         .btn-flotante.activo { background: #1a1a2e; color: #ffffff; border-color: #ffffff; }
-        #btn-zoom-todo { left: 15px; }
-        #btn-mi-ubicacion { left: 120px; }
+        #btn-zoom-todo { bottom: 30px; right: 15px; }
+        #btn-mi-ubicacion { bottom: 84px; right: 15px; }
     </style>
 </head>
 <body>
@@ -204,16 +233,11 @@
         let primerCentrado = true;
 
         const ZONAS_RADIO_GPS = [
-            { radio: 50000, color: "#8e44ad", label: "50 km" },
-            { radio: 25000, color: "#c0392b", label: "25 km" },
-            { radio: 10000, color: "#e74c3c", label: "10 km" },
-            { radio: 5000,  color: "#e67e22", label: "5 km" },
-            { radio: 1000,  color: "#f1c40f", label: "1 km" },
-            { radio: 500,   color: "#2ecc71", label: "500 m" },
-            { radio: 100,   color: "#1abc9c", label: "100 m" },
-            { radio: 50,    color: "#3498db", label: "50 m" },
-            { radio: 25,    color: "#5dade2", label: "25 m" },
-            { radio: 10,    color: "#ecf0f1", label: "10 m" }
+            { radio: 100, color: "#e74c3c", label: "100 m" },
+            { radio: 50,  color: "#e67e22", label: "50 m" },
+            { radio: 25,  color: "#f1c40f", label: "25 m" },
+            { radio: 10,  color: "#2ecc71", label: "10 m" },
+            { radio: 2,   color: "#ffffff", label: "2 m", hueco: true }
         ];
 
         const ZOOM_MIN_ETIQUETAS = 10.5;
@@ -587,26 +611,80 @@
                 document.getElementById('custom-dropdown-list').classList.remove('show');
         });
 
+        function calcularPuntoBordeNorte(lat, lng, radioMetros) {
+            const latRad = lat * (Math.PI / 180);
+            const metersPerDegLat = 111132.92 - 559.82 * Math.cos(2 * latRad) + 1.175 * Math.cos(4 * latRad);
+            return [lat + (radioMetros / metersPerDegLat), lng];
+        }
+
+        function ciclarTransparenciaCirculo(item) {
+            const circulo = item.circle;
+            const opOriginal = 0.15;
+            const opDoble = 0.075;
+            const opDobleDoble = 0.0375;
+
+            item.estadoClick = (item.estadoClick + 1) % 4;
+
+            if (item.estadoClick === 1) {
+                circulo.setStyle({ fillOpacity: opDoble, weight: 1.0 });
+            } else if (item.estadoClick === 2) {
+                circulo.setStyle({ fillOpacity: opDobleDoble, weight: 0.5 });
+            } else if (item.estadoClick === 3) {
+                circulo.setStyle({ fillOpacity: opDoble, weight: 1.0 });
+            } else {
+                circulo.setStyle({ fillOpacity: opOriginal, weight: 1.5 });
+            }
+        }
+
         function eliminarCircunferenciasGps() {
             circunferenciasActivas = false;
             radioCirculos.forEach(c => {
                 userLocationGroup.removeLayer(c.circle);
+                if (c.edgeLabel) {
+                    userLocationGroup.removeLayer(c.edgeLabel);
+                }
             });
             radioCirculos = [];
+            if (userMarker && userMarker.bringToFront) {
+                userMarker.bringToFront();
+            }
         }
 
         function crearOActualizarCircunferenciasGps(lat, lng) {
             if (!circunferenciasActivas) return;
 
             if (radioCirculos.length > 0) {
-                radioCirculos.forEach(c => c.circle.setLatLng([lat, lng]));
+                radioCirculos.forEach(c => {
+                    c.circle.setLatLng([lat, lng]);
+                    if (c.edgeLabel) {
+                        c.edgeLabel.setLatLng(calcularPuntoBordeNorte(lat, lng, c.radio));
+                    }
+                });
+                if (userMarker && userMarker.bringToFront) {
+                    userMarker.bringToFront();
+                }
                 return;
             }
 
             ZONAS_RADIO_GPS.forEach(z => {
+                if (z.hueco) {
+                    const circuloHueco = L.circle([lat, lng], {
+                        radius: z.radio,
+                        color: z.color,
+                        fill: false,
+                        fillOpacity: 0,
+                        weight: 1.5,
+                        dashArray: "3, 3",
+                        interactive: false
+                    });
+
+                    radioCirculos.push({ circle: circuloHueco, radio: z.radio, edgeLabel: null, estadoClick: 0 });
+                    userLocationGroup.addLayer(circuloHueco);
+                    return;
+                }
+
                 const opOriginal = 0.15;
-                const opDoble = 0.075;
-                const opDobleDoble = 0.0375;
+                const item = { circle: null, radio: z.radio, edgeLabel: null, estadoClick: 0 };
 
                 const circulo = L.circle([lat, lng], {
                     radius: z.radio,
@@ -614,27 +692,38 @@
                     fillColor: z.color,
                     fillOpacity: opOriginal,
                     weight: 1.5
-                }).bindTooltip(`Zona: ${z.label} (Haz clic para cambiar transparencia)`, { permanent: false, direction: 'top' });
-
-                circulo.estadoClick = 0;
-                circulo.on('click', function(e) {
-                    L.DomEvent.stopPropagation(e);
-                    this.estadoClick = (this.estadoClick + 1) % 4;
-                    
-                    if (this.estadoClick === 1) {
-                        this.setStyle({ fillOpacity: opDoble, weight: 1.0 });
-                    } else if (this.estadoClick === 2) {
-                        this.setStyle({ fillOpacity: opDobleDoble, weight: 0.5 });
-                    } else if (this.estadoClick === 3) {
-                        this.setStyle({ fillOpacity: opDoble, weight: 1.0 });
-                    } else {
-                        this.setStyle({ fillOpacity: opOriginal, weight: 1.5 });
-                    }
                 });
 
-                radioCirculos.push({ circle: circulo });
+                circulo.on('click', function(e) {
+                    L.DomEvent.stopPropagation(e);
+                    ciclarTransparenciaCirculo(item);
+                });
+
+                const edgeMarker = L.marker(calcularPuntoBordeNorte(lat, lng, z.radio), {
+                    icon: L.divIcon({
+                        className: 'gps-edge-label-wrapper',
+                        html: `<div class="gps-edge-label" style="border-color:${z.color};">${escapeHtml(z.label)}<span class="gps-edge-sub">Tocar: transparencia</span></div>`,
+                        iconSize: [0, 0],
+                        iconAnchor: [0, 0]
+                    })
+                });
+
+                edgeMarker.on('click', function(e) {
+                    L.DomEvent.stopPropagation(e);
+                    ciclarTransparenciaCirculo(item);
+                });
+
+                item.circle = circulo;
+                item.edgeLabel = edgeMarker;
+
+                radioCirculos.push(item);
                 userLocationGroup.addLayer(circulo);
+                userLocationGroup.addLayer(edgeMarker);
             });
+
+            if (userMarker && userMarker.bringToFront) {
+                userMarker.bringToFront();
+            }
         }
 
         function toggleCircunferenciasPosicionGps() {
@@ -675,6 +764,9 @@
             }
 
             crearOActualizarCircunferenciasGps(lat, lng);
+            if (userMarker.bringToFront) {
+                userMarker.bringToFront();
+            }
         }
 
         function desactivarUbicacionUsuario() {
