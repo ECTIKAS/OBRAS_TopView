@@ -12,9 +12,20 @@
     <style>
         body, html, #map { margin: 0; padding: 0; height: 100%; width: 100%; font-family: Arial, sans-serif; background: #1a1a2e; }
 
-        /* Ocultar barra de atribución inferior de Leaflet */
-        .leaflet-control-attribution {
+        /* Ocultar por completo la atribución inferior de Leaflet en móvil y escritorio */
+        .leaflet-control-attribution,
+        .leaflet-control-container .leaflet-control-attribution,
+        .leaflet-bottom .leaflet-control-attribution,
+        .leaflet-bottom.leaflet-right .leaflet-control-attribution {
             display: none !important;
+            visibility: hidden !important;
+            opacity: 0 !important;
+            height: 0 !important;
+            width: 0 !important;
+            padding: 0 !important;
+            margin: 0 !important;
+            border: none !important;
+            pointer-events: none !important;
         }
 
         /* Desplegable de capas estilo tarjeta blanca debajo del botón */
@@ -365,11 +376,14 @@
         const satelliteLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { 
             maxZoom: 22, 
             maxNativeZoom: 19, 
-            attribution: 'Tiles &copy; Esri', 
             updateWhenIdle: true, 
             updateWhenZooming: false,
             keepBuffer: 2 
         }).addTo(map);
+
+        if (map.attributionControl) {
+            map.attributionControl.remove();
+        }
 
         const mapElement = document.getElementById('map');
         const pullIndicator = document.getElementById('pull-refresh-indicator');
