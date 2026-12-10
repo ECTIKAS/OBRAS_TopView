@@ -75,8 +75,8 @@
             white-space: nowrap;
         }
 
-        /* Etiqueta superior de la parcela */
-        .parcela-top-label {
+        /* Etiqueta inferior de la parcela al acercar el zoom */
+        .parcela-bottom-label {
             background: rgba(20, 20, 25, 0.88) !important;
             border: 1px solid #00ff00 !important;
             color: #ffffff !important;
@@ -86,6 +86,11 @@
             border-radius: 6px !important;
             text-align: center;
             white-space: nowrap;
+            transform: translateX(-50%);
+            pointer-events: none;
+        }
+        #map.ocultar-etiqueta-parcela .parcela-bottom-label {
+            display: none !important;
         }
 
         /* Acordeón de detalles extra */
@@ -127,49 +132,9 @@
         .dropdown-item:active { background-color: #f2f5f9; }
         
         .btn-flotante { position: absolute; bottom: 30px; z-index: 1000; background: white; color: #1a1a2e; border: 2px solid rgba(0,0,0,0.2); padding: 10px 16px; border-radius: 8px; font-weight: bold; font-size: 14px; cursor: pointer; box-shadow: 0 2px 6px rgba(0,0,0,0.3); }
+        .btn-flotante.activo { background: #1a1a2e; color: #ffffff; border-color: #ffffff; }
         #btn-zoom-todo { left: 15px; }
         #btn-mi-ubicacion { left: 120px; }
-
-        /* Banner de consulta para activar ubicación en la web */
-        #banner-ubicacion {
-            display: none;
-            position: fixed;
-            bottom: 82px;
-            left: 15px;
-            right: 15px;
-            max-width: 420px;
-            z-index: 1100;
-            background: rgba(20, 20, 28, 0.95);
-            color: #ffffff;
-            border: 1px solid rgba(255, 255, 255, 0.35);
-            border-radius: 12px;
-            padding: 12px 14px;
-            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
-            font-size: 13px;
-        }
-        #banner-ubicacion.show { display: block; }
-        .banner-ubicacion-acciones {
-            display: flex;
-            gap: 8px;
-            margin-top: 10px;
-            justify-content: flex-end;
-        }
-        .banner-btn {
-            padding: 7px 12px;
-            border-radius: 8px;
-            font-weight: bold;
-            font-size: 12px;
-            cursor: pointer;
-            border: 1px solid #ffffff;
-        }
-        .banner-btn-aceptar {
-            background: #2b5797;
-            color: #ffffff;
-        }
-        .banner-btn-cancelar {
-            background: transparent;
-            color: #ffffff;
-        }
     </style>
 </head>
 <body>
@@ -179,15 +144,8 @@
         </div>
         <ul id="custom-dropdown-list" class="dropdown-list"></ul>
     </div>
-    <div id="banner-ubicacion">
-        <div>¿Quieres activar y permitir tu ubicación en esta web?</div>
-        <div class="banner-ubicacion-acciones">
-            <button type="button" class="banner-btn banner-btn-cancelar" onclick="cerrarBannerUbicacion()">Ahora no</button>
-            <button type="button" class="banner-btn banner-btn-aceptar" onclick="aceptarActivarUbicacion()">Activar</button>
-        </div>
-    </div>
     <button id="btn-zoom-todo" class="btn-flotante" onclick="verTodo()">🌍 Ver Todo</button>
-    <button id="btn-mi-ubicacion" class="btn-flotante" onclick="solicitarActivarUbicacion()">🎯 Mi Ubicación</button>
+    <button id="btn-mi-ubicacion" class="btn-flotante" onclick="toggleUbicacionUsuario()">🎯 Mi Ubicación</button>
     <div id="map"></div>
 
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
@@ -236,12 +194,31 @@
 
         const datosUbicacionesMenu = {}, capasParcelas = {}, basesPorObra = {}, etiquetasParcela = {}, estadoBasesVisibles = {}, boundsGlobal = L.latLngBounds();
         let obraSeleccionadaId = null;
-        let watchUbicacionId = null;
-        let ultimaUbicacionUsuario = null;
-        let centrarAlAceptar = true;
+        let vueloPendienteHandler = null;
+        let watchId = null;
+        let ubicacionActiva = false;
+        let circunferenciasActivas = false;
+        let ultimaCoordsUsuario = null;
+        let userMarker = null;
+        let radioCirculos = [];
+        let primerCentrado = true;
+
+        const ZONAS_RADIO_GPS = [
+            { radio: 50000, color: "#8e44ad", label: "50 km" },
+            { radio: 25000, color: "#c0392b", label: "25 km" },
+            { radio: 10000, color: "#e74c3c", label: "10 km" },
+            { radio: 5000,  color: "#e67e22", label: "5 km" },
+            { radio: 1000,  color: "#f1c40f", label: "1 km" },
+            { radio: 500,   color: "#2ecc71", label: "500 m" },
+            { radio: 100,   color: "#1abc9c", label: "100 m" },
+            { radio: 50,    color: "#3498db", label: "50 m" },
+            { radio: 25,    color: "#5dade2", label: "25 m" },
+            { radio: 10,    color: "#ecf0f1", label: "10 m" }
+        ];
 
         const ZOOM_MIN_ETIQUETAS = 10.5;
         const ZOOM_MAX_ETIQUETAS = 18.5;
+        const ZOOM_MIN_ETIQUETA_PARCELA = 18.5;
 
         const map = L.map('map', { 
             center: [36.7213, -4.4214], 
@@ -304,14 +281,24 @@
             const zoomActual = map.getZoom();
             const mostrar = zoomActual >= ZOOM_MIN_ETIQUETAS && zoomActual <= ZOOM_MAX_ETIQUETAS;
             mapElement.classList.toggle('ocultar-etiquetas', !mostrar);
+
+            const mostrarEtiquetaParcela = zoomActual >= ZOOM_MIN_ETIQUETA_PARCELA;
+            mapElement.classList.toggle('ocultar-etiqueta-parcela', !mostrarEtiquetaParcela);
         }
 
         map.on('zoomend', actualizarVisibilidadEtiquetas);
 
         function limpiarSeleccionAnterior() {
+            if (vueloPendienteHandler) {
+                map.off('moveend', vueloPendienteHandler);
+                vueloPendienteHandler = null;
+            }
             map.closePopup();
             parcelasGroup.clearLayers();
             basesGroup.clearLayers();
+            for (let key in etiquetasParcela) {
+                delete etiquetasParcela[key];
+            }
             for (let key in estadoBasesVisibles) {
                 estadoBasesVisibles[key] = false;
             }
@@ -410,10 +397,36 @@
             return puntos;
         }
 
-        async function toggleBasesKml(kmlUrl, nombreObra, poligono) {
-            let bounds = poligono.getBounds();
-            let centroNorte = [bounds.getNorth(), bounds.getCenter().lng];
+        function mostrarEtiquetaDebajoParcela(keyId, nombreObra, poligono) {
+            if (!poligono) return;
+            const bounds = poligono.getBounds();
+            if (!bounds.isValid()) return;
 
+            const puntoInferior = [bounds.getSouth(), bounds.getCenter().lng];
+            if (etiquetasParcela[keyId]) {
+                etiquetasParcela[keyId].setLatLng(puntoInferior);
+                if (!parcelasGroup.hasLayer(etiquetasParcela[keyId])) {
+                    parcelasGroup.addLayer(etiquetasParcela[keyId]);
+                }
+            } else {
+                const etiquetaBottom = L.marker(puntoInferior, {
+                    interactive: false,
+                    icon: L.divIcon({
+                        className: 'parcela-bottom-label',
+                        html: escapeHtml(nombreObra),
+                        iconSize: [0, 0],
+                        iconAnchor: [0, -6]
+                    })
+                });
+
+                etiquetasParcela[keyId] = etiquetaBottom;
+                parcelasGroup.addLayer(etiquetaBottom);
+            }
+
+            actualizarVisibilidadEtiquetas();
+        }
+
+        async function toggleBasesKml(kmlUrl, nombreObra, poligono) {
             if (!basesPorObra[nombreObra]) {
                 try {
                     let respuesta = await fetch(kmlUrl);
@@ -458,32 +471,18 @@
 
                     basesPorObra[nombreObra] = grupoBasesObra;
                     basesGroup.addLayer(grupoBasesObra);
-
-                    let etiquetaTop = L.marker(centroNorte, {
-                        icon: L.divIcon({
-                            className: 'parcela-top-label',
-                            html: `📍 ${escapeHtml(nombreObra)} (Bases Activas)`,
-                            iconAnchor: [70, 35]
-                        })
-                    });
-                    etiquetasParcela[nombreObra] = etiquetaTop;
-                    basesGroup.addLayer(etiquetaTop);
-
                     estadoBasesVisibles[nombreObra] = true;
                 } catch (e) {
                     console.warn("No se pudo cargar el KML de bases para:", nombreObra);
                 }
             } else {
                 let grupo = basesPorObra[nombreObra];
-                let etiquetaTop = etiquetasParcela[nombreObra];
 
                 if (estadoBasesVisibles[nombreObra]) {
                     basesGroup.removeLayer(grupo);
-                    if (etiquetaTop) basesGroup.removeLayer(etiquetaTop);
                     estadoBasesVisibles[nombreObra] = false;
                 } else {
                     basesGroup.addLayer(grupo);
-                    if (etiquetaTop) basesGroup.addLayer(etiquetaTop);
                     estadoBasesVisibles[nombreObra] = true;
                 }
             }
@@ -493,6 +492,9 @@
             if (obraSeleccionadaId !== keyId) {
                 limpiarSeleccionAnterior();
                 obraSeleccionadaId = keyId;
+            } else if (vueloPendienteHandler) {
+                map.off('moveend', vueloPendienteHandler);
+                vueloPendienteHandler = null;
             }
             document.getElementById('dropdown-title').innerText = `📍 ${nombreObra}`;
 
@@ -501,46 +503,56 @@
             let distancia = map.getCenter().distanceTo([lat, lng]);
 
             if (distancia < 20 && zoomActual >= 18) {
-                dibujarParcelaEnMapa(keyId, gmlDxfText, nombreObra, kmlUrl);
+                dibujarParcelaEnMapa(keyId, gmlDxfText, nombreObra, kmlUrl, true);
                 return;
             }
+
+            dibujarParcelaEnMapa(keyId, gmlDxfText, nombreObra, kmlUrl, false);
+
+            const alTerminarVuelo = () => {
+                vueloPendienteHandler = null;
+                if (obraSeleccionadaId === keyId) {
+                    dibujarParcelaEnMapa(keyId, gmlDxfText, nombreObra, kmlUrl, true);
+                }
+            };
+
+            vueloPendienteHandler = alTerminarVuelo;
+            map.once('moveend', alTerminarVuelo);
 
             map.flyTo([lat, lng], 18.75, {
                 duration: 1.8,
                 easeLinearity: 0.2
             });
-
-            setTimeout(() => {
-                if (obraSeleccionadaId === keyId) {
-                    dibujarParcelaEnMapa(keyId, gmlDxfText, nombreObra, kmlUrl);
-                }
-            }, 950);
         }
 
-        function dibujarParcelaEnMapa(keyId, gmlDxfText, nombreObra, kmlUrl) {
-            if (capasParcelas[keyId]) {
-                if (!parcelasGroup.hasLayer(capasParcelas[keyId])) {
-                    parcelasGroup.addLayer(capasParcelas[keyId]);
-                }
-                return;
+        function dibujarParcelaEnMapa(keyId, gmlDxfText, nombreObra, kmlUrl, mostrarNombreDebajo = true) {
+            let poligono = capasParcelas[keyId];
+            if (!poligono) {
+                let coordenadas = parsearCoordenadasParcela(gmlDxfText);
+                if (coordenadas.length === 0) return;
+
+                poligono = L.polygon(coordenadas, {
+                    color: '#00ff00',
+                    weight: 3,
+                    fillColor: '#00ff00',
+                    fillOpacity: 0.25
+                });
+
+                poligono.on('click', (e) => {
+                    L.DomEvent.stopPropagation(e);
+                    toggleBasesKml(kmlUrl, nombreObra, poligono);
+                });
+
+                capasParcelas[keyId] = poligono;
             }
 
-            let coordenadas = parsearCoordenadasParcela(gmlDxfText);
-            if (coordenadas.length === 0) return;
+            if (!parcelasGroup.hasLayer(poligono)) {
+                parcelasGroup.addLayer(poligono);
+            }
 
-            let poligono = L.polygon(coordenadas, {
-                color: '#00ff00',
-                weight: 3,
-                fillColor: '#00ff00',
-                fillOpacity: 0.25
-            }).bindPopup(`<b>Parcela:</b> ${escapeHtml(nombreObra)}`);
-
-            poligono.on('click', () => {
-                toggleBasesKml(kmlUrl, nombreObra, poligono);
-            });
-
-            capasParcelas[keyId] = poligono;
-            parcelasGroup.addLayer(poligono);
+            if (mostrarNombreDebajo) {
+                mostrarEtiquetaDebajoParcela(keyId, nombreObra, poligono);
+            }
         }
 
         function extraerCoordenadas(ubicacionTxt, coordsObra) {
@@ -575,130 +587,150 @@
                 document.getElementById('custom-dropdown-list').classList.remove('show');
         });
 
-        function mostrarBannerUbicacion(centrar = true) {
-            centrarAlAceptar = centrar;
-            document.getElementById('banner-ubicacion').classList.add('show');
+        function eliminarCircunferenciasGps() {
+            circunferenciasActivas = false;
+            radioCirculos.forEach(c => {
+                userLocationGroup.removeLayer(c.circle);
+            });
+            radioCirculos = [];
         }
 
-        function cerrarBannerUbicacion() {
-            document.getElementById('banner-ubicacion').classList.remove('show');
+        function crearOActualizarCircunferenciasGps(lat, lng) {
+            if (!circunferenciasActivas) return;
+
+            if (radioCirculos.length > 0) {
+                radioCirculos.forEach(c => c.circle.setLatLng([lat, lng]));
+                return;
+            }
+
+            ZONAS_RADIO_GPS.forEach(z => {
+                const opOriginal = 0.15;
+                const opDoble = 0.075;
+                const opDobleDoble = 0.0375;
+
+                const circulo = L.circle([lat, lng], {
+                    radius: z.radio,
+                    color: z.color,
+                    fillColor: z.color,
+                    fillOpacity: opOriginal,
+                    weight: 1.5
+                }).bindTooltip(`Zona: ${z.label} (Haz clic para cambiar transparencia)`, { permanent: false, direction: 'top' });
+
+                circulo.estadoClick = 0;
+                circulo.on('click', function(e) {
+                    L.DomEvent.stopPropagation(e);
+                    this.estadoClick = (this.estadoClick + 1) % 4;
+                    
+                    if (this.estadoClick === 1) {
+                        this.setStyle({ fillOpacity: opDoble, weight: 1.0 });
+                    } else if (this.estadoClick === 2) {
+                        this.setStyle({ fillOpacity: opDobleDoble, weight: 0.5 });
+                    } else if (this.estadoClick === 3) {
+                        this.setStyle({ fillOpacity: opDoble, weight: 1.0 });
+                    } else {
+                        this.setStyle({ fillOpacity: opOriginal, weight: 1.5 });
+                    }
+                });
+
+                radioCirculos.push({ circle: circulo });
+                userLocationGroup.addLayer(circulo);
+            });
         }
 
-        function aceptarActivarUbicacion() {
-            const centrar = centrarAlAceptar;
-            cerrarBannerUbicacion();
-            activarUbicacionUsuario(centrar);
+        function toggleCircunferenciasPosicionGps() {
+            if (circunferenciasActivas) {
+                eliminarCircunferenciasGps();
+                return;
+            }
+
+            circunferenciasActivas = true;
+            if (ultimaCoordsUsuario) {
+                crearOActualizarCircunferenciasGps(ultimaCoordsUsuario.lat, ultimaCoordsUsuario.lng);
+            } else if (!ubicacionActiva) {
+                toggleUbicacionUsuario();
+            }
         }
 
-        function pintarMarcadorUbicacion(lat, lng, precision, centrarMapa) {
-            ultimaUbicacionUsuario = { lat, lng, precision };
+        function asegurarMarcadorUsuario(lat, lng) {
+            ultimaCoordsUsuario = { lat, lng };
+
+            if (!userMarker) {
+                userMarker = L.circleMarker([lat, lng], {
+                    radius: 8,
+                    fillColor: "#2c3e50",
+                    color: "#ffffff",
+                    weight: 2.5,
+                    fillOpacity: 1
+                });
+                userMarker.on('click', function(e) {
+                    L.DomEvent.stopPropagation(e);
+                    toggleCircunferenciasPosicionGps();
+                });
+                userLocationGroup.addLayer(userMarker);
+            } else {
+                userMarker.setLatLng([lat, lng]);
+                if (!userLocationGroup.hasLayer(userMarker)) {
+                    userLocationGroup.addLayer(userMarker);
+                }
+            }
+
+            crearOActualizarCircunferenciasGps(lat, lng);
+        }
+
+        function desactivarUbicacionUsuario() {
+            if (watchId !== null) {
+                navigator.geolocation.clearWatch(watchId);
+                watchId = null;
+            }
+            ubicacionActiva = false;
+            circunferenciasActivas = false;
             userLocationGroup.clearLayers();
-            const marcador = L.circleMarker([lat, lng], {
-                radius: 8,
-                fillColor: "#e74c3c",
-                color: "#fff",
-                weight: 2,
-                fillOpacity: 0.9
-            }).bindPopup(`<b>📍 Estás aquí</b><br><small>Precisión: ±${Math.round(precision || 0)} m</small>`);
-            userLocationGroup.addLayer(marcador);
-
-            if (centrarMapa) {
-                map.stop();
-                map.flyTo([lat, lng], 18, { duration: 1.6, easeLinearity: 0.2 });
-                marcador.openPopup();
-            }
-        }
-
-        function iniciarSeguimientoUbicacion(centrarEnPrimeraLectura) {
-            if (!navigator.geolocation) return;
-
-            if (watchUbicacionId !== null) {
-                navigator.geolocation.clearWatch(watchUbicacionId);
-                watchUbicacionId = null;
-            }
+            userMarker = null;
+            radioCirculos = [];
+            primerCentrado = true;
 
             const btn = document.getElementById('btn-mi-ubicacion');
-            const textoOriginal = "🎯 Mi Ubicación";
-            btn.innerText = "⏳ Buscando...";
-            btn.disabled = true;
-
-            let yaCentrado = !centrarEnPrimeraLectura;
-
-            const alRecibirPosicion = pos => {
-                btn.innerText = "📍 Mi Ubicación";
-                btn.disabled = false;
-
-                const lat = pos.coords.latitude;
-                const lng = pos.coords.longitude;
-                const acc = pos.coords.accuracy;
-
-                pintarMarcadorUbicacion(lat, lng, acc, !yaCentrado);
-                yaCentrado = true;
-            };
-
-            const alFallarPosicion = err => {
-                btn.innerText = textoOriginal;
-                btn.disabled = false;
-                console.warn("Ubicación no disponible:", err.message || err.code);
-            };
-
-            const opcionesGeo = {
-                enableHighAccuracy: true,
-                timeout: 12000,
-                maximumAge: 3000
-            };
-
-            navigator.geolocation.getCurrentPosition(alRecibirPosicion, alFallarPosicion, opcionesGeo);
-            watchUbicacionId = navigator.geolocation.watchPosition(alRecibirPosicion, alFallarPosicion, opcionesGeo);
+            btn.classList.remove('activo');
+            btn.innerHTML = '🎯 Mi Ubicación';
         }
 
-        async function comprobarEstadoPermisoUbicacion(autoIniciarSiConcedido = false) {
-            if (!navigator.permissions || !navigator.permissions.query) return null;
-            try {
-                const estado = await navigator.permissions.query({ name: "geolocation" });
-                estado.onchange = () => {
-                    if (estado.state === "granted") {
-                        cerrarBannerUbicacion();
-                        iniciarSeguimientoUbicacion(true);
+        function toggleUbicacionUsuario() {
+            const btn = document.getElementById('btn-mi-ubicacion');
+
+            if (ubicacionActiva) {
+                desactivarUbicacionUsuario();
+                return;
+            }
+
+            if (!navigator.geolocation) {
+                alert("Geolocalización no soportada.");
+                return;
+            }
+
+            ubicacionActiva = true;
+            btn.classList.add('activo');
+            btn.innerHTML = '⏹️ Desactivar Ubicación';
+
+            watchId = navigator.geolocation.watchPosition(
+                pos => {
+                    if (!ubicacionActiva) return;
+
+                    const lat = pos.coords.latitude;
+                    const lng = pos.coords.longitude;
+
+                    if (primerCentrado) {
+                        map.flyTo([lat, lng], 12, { duration: 1.5 });
+                        primerCentrado = false;
                     }
-                };
-                if (estado.state === "granted" && autoIniciarSiConcedido && navigator.geolocation) {
-                    iniciarSeguimientoUbicacion(false);
-                }
-                return estado.state;
-            } catch (e) {
-                return null;
-            }
-        }
 
-        function solicitarActivarUbicacion() {
-            if (!navigator.geolocation) return;
-
-            if (ultimaUbicacionUsuario) {
-                pintarMarcadorUbicacion(
-                    ultimaUbicacionUsuario.lat,
-                    ultimaUbicacionUsuario.lng,
-                    ultimaUbicacionUsuario.precision,
-                    true
-                );
-            }
-
-            mostrarBannerUbicacion(true);
-        }
-
-        function activarUbicacionUsuario(centrarMapa = true) {
-            if (!navigator.geolocation) return;
-
-            if (centrarMapa && ultimaUbicacionUsuario) {
-                pintarMarcadorUbicacion(
-                    ultimaUbicacionUsuario.lat,
-                    ultimaUbicacionUsuario.lng,
-                    ultimaUbicacionUsuario.precision,
-                    true
-                );
-            }
-
-            iniciarSeguimientoUbicacion(centrarMapa);
+                    asegurarMarcadorUsuario(lat, lng);
+                },
+                err => {
+                    alert("No se pudo obtener la ubicación actual.");
+                    desactivarUbicacionUsuario();
+                },
+                { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+            );
         }
 
         async function cargarDatosSupabase() {
@@ -880,7 +912,6 @@
                     map.fitBounds(boundsGlobal, { padding: [50, 50], animate: false });
                 }
                 actualizarVisibilidadEtiquetas();
-                comprobarEstadoPermisoUbicacion(true);
 
             } catch (e) {
                 console.error("Error al conectar con Supabase:", e);
