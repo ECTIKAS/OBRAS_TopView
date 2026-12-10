@@ -1044,18 +1044,6 @@
                         let kmzUrl = obtenerCampo(detalleObra, "kmz", "KMZ") || `${GITHUB_BASE_RAW}/${encodeURIComponent(nombreObra)}/${encodeURIComponent(nombreObra)}_KMZ.kmz`;
                         let dxfGithubRaw = `${GITHUB_BASE_RAW}/${encodeURIComponent(nombreObra)}/${encodeURIComponent(nombreObra)}.dxf`;
                         let gmlGithubRaw = `${GITHUB_BASE_RAW}/${encodeURIComponent(nombreObra)}/${encodeURIComponent(nombreObra)}.gml`;
-
-                        let codigoObra = obtenerCampo(detalleObra, "codigo_obra", "CODIGO OBRA");
-                        let formaParte = obtenerCampo(detalleObra, "forma_de_parte", "FORMA DE PARTE");
-                        let encargado = obtenerCampo(detalleObra, "encargado", "ENCARGADO");
-                        let jefeObra = obtenerCampo(detalleObra, "jefe_obra", "JEFE OBRA");
-                        let capataz = obtenerCampo(detalleObra, "capataz", "CAPATAZ");
-                        let directorObra = obtenerCampo(detalleObra, "director_obra", "DIRECTOR OBRA");
-                        let replanteador = obtenerCampo(detalleObra, "replanteador", "REPLANTEADOR");
-                        let ayudante = obtenerCampo(detalleObra, "ayudante", "AYUDANTE");
-                        let anotacionObra = obtenerCampo(detalleObra, "anotacion_obra", "ANOTACION OBRA");
-                        let historial = obtenerCampo(detalleObra, "historial", "HISTORIAL");
-                        let notas = obtenerCampo(detalleObra, "notas", "NOTAS");
                         let dondeComer = obtenerCampo(detalleObra, "donde_comer", "DONDE COMER");
 
                         let combinedIcon = L.divIcon({
@@ -1079,25 +1067,6 @@
                                 <a href="javascript:void(0);" class="pill-btn btn-descargar-parcela" data-key="${keyId}">◇ PARCELA</a>
                                 
                                 ${dondeComer ? `<div class="pill-btn" title="${escapeHtml(dondeComer)}">🍽️ COMER</div>` : ''}
-
-                                <button type="button" class="btn-toggle-detalles" onclick="let el = document.getElementById('det_${keyId}'); el.classList.toggle('show'); this.innerText = el.classList.contains('show') ? '▲ Ocultar datos' : '📋 Ver todos los datos';">📋 Ver todos los datos</button>
-                                
-                                <div id="det_${keyId}" class="detalles-completos">
-                                    <p><strong>ID:</strong> ${escapeHtml(idObra || "-")}</p>
-                                    <p><strong>Coordenadas:</strong> ${escapeHtml(coordsObra || "-")}</p>
-                                    <p><strong>Código Obra:</strong> ${escapeHtml(codigoObra || "-")}</p>
-                                    <p><strong>Forma de Parte:</strong> ${escapeHtml(formaParte || "-")}</p>
-                                    <p><strong>Encargado:</strong> ${escapeHtml(encargado || "-")}</p>
-                                    <p><strong>Jefe de Obra:</strong> ${escapeHtml(jefeObra || "-")}</p>
-                                    <p><strong>Capataz:</strong> ${escapeHtml(capataz || "-")}</p>
-                                    <p><strong>Director Obra:</strong> ${escapeHtml(directorObra || "-")}</p>
-                                    <p><strong>Replanteador:</strong> ${escapeHtml(replanteador || "-")}</p>
-                                    <p><strong>Ayudante:</strong> ${escapeHtml(ayudante || "-")}</p>
-                                    <p><strong>Anotaciones:</strong> ${escapeHtml(anotacionObra || "-")}</p>
-                                    <p><strong>Historial:</strong> ${escapeHtml(historial || "-")}</p>
-                                    <p><strong>Notas:</strong> ${escapeHtml(notas || "-")}</p>
-                                    ${dondeComer ? `<p><strong>Dónde Comer:</strong> ${escapeHtml(dondeComer)}</p>` : ''}
-                                </div>
                             </div>
                         `;
 
