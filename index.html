@@ -11,6 +11,57 @@
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
     <style>
         body, html, #map { margin: 0; padding: 0; height: 100%; width: 100%; font-family: Arial, sans-serif; background: #1a1a2e; }
+
+        /* Ocultar barra de atribución inferior de Leaflet */
+        .leaflet-control-attribution {
+            display: none !important;
+        }
+
+        /* Desplegable de capas estilo tarjeta blanca debajo del botón */
+        .leaflet-top.leaflet-right .leaflet-control-layers {
+            position: relative;
+            border-radius: 8px !important;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3) !important;
+        }
+        .leaflet-top.leaflet-right .leaflet-control-layers-toggle {
+            width: 38px !important;
+            height: 38px !important;
+            background-size: 22px 22px !important;
+            border-radius: 8px !important;
+        }
+        .leaflet-top.leaflet-right .leaflet-control-layers-expanded {
+            position: absolute;
+            top: calc(100% + 8px);
+            right: 0;
+            margin-top: 0 !important;
+            min-width: 195px;
+            max-width: calc(100vw - 24px);
+            max-height: calc(100vh - 95px);
+            overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
+            background: #ffffff !important;
+            color: #1a1a2e !important;
+            border: 1px solid #c8ced8 !important;
+            border-radius: 10px !important;
+            padding: 10px 12px !important;
+            box-shadow: 0 8px 22px rgba(0, 0, 0, 0.38) !important;
+            z-index: 1001;
+            font-size: 13px;
+            line-height: 1.45;
+        }
+        .leaflet-top.leaflet-right .leaflet-control-layers-expanded label {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 2px;
+            cursor: pointer;
+            color: #1a1a2e;
+            font-weight: 600;
+        }
+        .leaflet-top.leaflet-right .leaflet-control-layers-separator {
+            border-top-color: #e2e6ec !important;
+            margin: 6px 0 !important;
+        }
         
         /* Fondo del menú contextual (popup) */
         .leaflet-popup-content-wrapper {
@@ -156,17 +207,17 @@
             display: none !important;
         }
 
-        #custom-dropdown-container { position: absolute; top: 10px; left: 60px; z-index: 1000; font-size: 14px; }
+        #custom-dropdown-container { position: absolute; top: 10px; left: 60px; z-index: 1500; font-size: 14px; }
         .dropdown-header { background: rgba(255, 255, 255, 0.95); padding: 10px 14px; border-radius: 8px; box-shadow: 0 2px 6px rgba(0,0,0,0.3); font-weight: bold; color: #1a1a2e; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 12px; border: 1px solid #b0b0b0; white-space: nowrap; }
-        .dropdown-list { display: none; position: absolute; top: 100%; left: 0; min-width: 100%; width: max-content; max-height: calc(100vh - 80px); overflow-y: auto; list-style: none; padding: 0; margin: 4px 0 0 0; background: white; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.35); border: 1px solid #ccc; -webkit-overflow-scrolling: touch; }
+        .dropdown-list { display: none; position: absolute; top: 100%; left: 0; min-width: 100%; width: max-content; max-height: calc(100vh - 80px); overflow-y: auto; list-style: none; padding: 0; margin: 4px 0 0 0; background: white; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.35); border: 1px solid #ccc; -webkit-overflow-scrolling: touch; z-index: 1501; }
         .dropdown-list.show { display: block; }
         .dropdown-item { padding: 12px 16px; cursor: pointer; border-bottom: 1px solid #f0f0f0; color: #1a1a2e; font-weight: 600; white-space: nowrap; }
         .dropdown-item:active { background-color: #f2f5f9; }
         
         .btn-flotante { position: absolute; z-index: 1000; background: white; color: #1a1a2e; border: 2px solid rgba(0,0,0,0.2); padding: 10px 16px; border-radius: 8px; font-weight: bold; font-size: 14px; cursor: pointer; box-shadow: 0 2px 6px rgba(0,0,0,0.3); white-space: nowrap; }
         .btn-flotante.activo { background: #1a1a2e; color: #ffffff; border-color: #ffffff; }
-        #btn-zoom-todo { bottom: 30px; right: 15px; }
-        #btn-mi-ubicacion { bottom: 84px; right: 15px; }
+        #btn-zoom-todo { bottom: 20px; right: 15px; }
+        #btn-mi-ubicacion { bottom: 70px; right: 15px; }
 
         /* Indicador de deslizar hacia abajo desde arriba */
         #pull-refresh-indicator {
@@ -183,7 +234,7 @@
             font-size: 13px;
             font-weight: bold;
             box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
-            transition: transform 0.18s ease, top 0.18s ease, opacity 0.18s ease;
+            transition: transform 0.15s ease, top 0.15s ease, opacity 0.15s ease;
             pointer-events: none;
             white-space: nowrap;
             opacity: 0;
@@ -194,7 +245,7 @@
     </style>
 </head>
 <body>
-    <div id="pull-refresh-indicator">⬇️ Desliza para actualizar vista</div>
+    <div id="pull-refresh-indicator">⬇️ Desliza para actualizar</div>
     <div id="custom-dropdown-container">
         <div class="dropdown-header" onclick="document.getElementById('custom-dropdown-list').classList.toggle('show')">
             <span id="dropdown-title">📍 Seleccionar Obra...</span><small>▼</small>
@@ -302,7 +353,8 @@
             preferCanvas: true,
             zoomSnap: 0.25,
             zoomAnimationThreshold: 4,
-            inertiaDeceleration: 3000
+            inertiaDeceleration: 3000,
+            attributionControl: false
         });
         
         const userLocationGroup = L.layerGroup().addTo(map);
@@ -1098,72 +1150,64 @@
             actualizandoVista = true;
 
             if (pullIndicator) {
-                pullIndicator.textContent = "🔄 Actualizando vista...";
+                pullIndicator.textContent = "🔄 Actualizando...";
                 pullIndicator.style.top = "14px";
                 pullIndicator.classList.add("visible");
             }
 
-            try {
-                limpiarSeleccionAnterior();
-                obraSeleccionadaId = null;
-                document.getElementById('dropdown-title').innerText = '📍 Seleccionar Obra...';
-                await limpiarCacheAlIniciar();
-                await cargarDatosSupabase();
-                if (satelliteLayer && satelliteLayer.redraw) {
-                    satelliteLayer.redraw();
-                }
-            } finally {
-                actualizandoVista = false;
-                if (pullIndicator) {
-                    setTimeout(() => {
-                        pullIndicator.classList.remove("visible");
-                        pullIndicator.style.top = "-56px";
-                    }, 450);
-                }
-            }
+            await limpiarCacheAlIniciar();
+            window.location.reload();
         }
 
         (function configurarDeslizarArribaActualizar() {
-            const ZONA_SUPERIOR_MAX_Y = 70;
-            const UMBRAL_DESLIZAMIENTO_PX = 85;
+            const ZONA_SUPERIOR_MAX_Y = 120;
+            const UMBRAL_DESLIZAMIENTO_PX = 110;
             let touchStartY = null;
+            let touchStartX = null;
             let gestoValidoDesdeArriba = false;
-            let distanciaActual = 0;
+            let distanciaVertical = 0;
 
-            document.addEventListener('touchstart', (e) => {
+            window.addEventListener('touchstart', (e) => {
                 if (actualizandoVista || !e.touches || e.touches.length !== 1) return;
                 const y = e.touches[0].clientY;
-                if (y <= ZONA_SUPERIOR_MAX_Y) {
+                const x = e.touches[0].clientX;
+                const scrollArriba = (window.scrollY || document.documentElement.scrollTop || 0) <= 2;
+
+                if (scrollArriba && y <= ZONA_SUPERIOR_MAX_Y) {
                     touchStartY = y;
+                    touchStartX = x;
                     gestoValidoDesdeArriba = true;
-                    distanciaActual = 0;
+                    distanciaVertical = 0;
                 } else {
                     gestoValidoDesdeArriba = false;
                 }
             }, { passive: true });
 
-            document.addEventListener('touchmove', (e) => {
+            window.addEventListener('touchmove', (e) => {
                 if (!gestoValidoDesdeArriba || touchStartY === null || !e.touches || e.touches.length !== 1) return;
                 const deltaY = e.touches[0].clientY - touchStartY;
-                if (deltaY > 0) {
-                    distanciaActual = Math.min(deltaY, 150);
-                    if (pullIndicator && distanciaActual > 12) {
-                        const topPx = Math.min(-56 + distanciaActual * 0.48, 18);
+                const deltaX = Math.abs(e.touches[0].clientX - touchStartX);
+
+                if (deltaY > 0 && deltaY > deltaX * 1.2) {
+                    distanciaVertical = Math.min(deltaY, 170);
+                    if (pullIndicator && distanciaVertical > 16) {
+                        const topPx = Math.min(-56 + distanciaVertical * 0.45, 18);
                         pullIndicator.style.top = `${topPx}px`;
                         pullIndicator.classList.add("visible");
-                        pullIndicator.textContent = distanciaActual >= UMBRAL_DESLIZAMIENTO_PX
+                        pullIndicator.textContent = distanciaVertical >= UMBRAL_DESLIZAMIENTO_PX
                             ? "⬆️ Suelta para actualizar"
-                            : "⬇️ Desliza para actualizar vista";
+                            : "⬇️ Desliza para actualizar";
                     }
                 }
             }, { passive: true });
 
-            document.addEventListener('touchend', () => {
+            window.addEventListener('touchend', () => {
                 if (!gestoValidoDesdeArriba) return;
-                const disparar = distanciaActual >= UMBRAL_DESLIZAMIENTO_PX;
+                const disparar = distanciaVertical >= UMBRAL_DESLIZAMIENTO_PX;
                 touchStartY = null;
+                touchStartX = null;
                 gestoValidoDesdeArriba = false;
-                distanciaActual = 0;
+                distanciaVertical = 0;
 
                 if (disparar) {
                     refrescarVistaDesdeGesto();
