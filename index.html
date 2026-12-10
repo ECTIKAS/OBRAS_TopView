@@ -167,9 +167,34 @@
         .btn-flotante.activo { background: #1a1a2e; color: #ffffff; border-color: #ffffff; }
         #btn-zoom-todo { bottom: 30px; right: 15px; }
         #btn-mi-ubicacion { bottom: 84px; right: 15px; }
+
+        /* Indicador de deslizar hacia abajo desde arriba */
+        #pull-refresh-indicator {
+            position: fixed;
+            top: -56px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 2000;
+            background: rgba(20, 24, 38, 0.94);
+            color: #ffffff;
+            border: 1px solid rgba(255, 255, 255, 0.45);
+            border-radius: 24px;
+            padding: 9px 16px;
+            font-size: 13px;
+            font-weight: bold;
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+            transition: transform 0.18s ease, top 0.18s ease, opacity 0.18s ease;
+            pointer-events: none;
+            white-space: nowrap;
+            opacity: 0;
+        }
+        #pull-refresh-indicator.visible {
+            opacity: 1;
+        }
     </style>
 </head>
 <body>
+    <div id="pull-refresh-indicator">⬇️ Desliza para actualizar vista</div>
     <div id="custom-dropdown-container">
         <div class="dropdown-header" onclick="document.getElementById('custom-dropdown-list').classList.toggle('show')">
             <span id="dropdown-title">📍 Seleccionar Obra...</span><small>▼</small>
@@ -182,6 +207,23 @@
 
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
     <script>
+        async function limpiarCacheAlIniciar() {
+            try {
+                if ('caches' in window) {
+                    const nombresCache = await caches.keys();
+                    await Promise.all(nombresCache.map(nombre => caches.delete(nombre)));
+                }
+                if ('serviceWorker' in navigator) {
+                    const registros = await navigator.serviceWorker.getRegistrations();
+                    for (const reg of registros) {
+                        await reg.update().catch(() => {});
+                    }
+                }
+            } catch (e) {
+                console.warn("Error limpiando caché al iniciar:", e);
+            }
+        }
+
         (function configurarPwa() {
             const iconoSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="96" fill="#1a1a2e"/><path d="M256 88c-79.5 0-144 64.5-144 144 0 108 144 192 144 192s144-84 144-192c0-79.5-64.5-144-144-144zm0 192a48 48 0 1 1 0-96 48 48 0 0 1 0 96z" fill="#2b5797" stroke="#ffffff" stroke-width="18"/></svg>`;
             const iconoUrl = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(iconoSvg)}`;
@@ -234,6 +276,7 @@
         let userMarker = null;
         let radioCirculos = [];
         let primerCentrado = true;
+        let actualizandoVista = false;
 
         const ZONAS_RADIO_GPS = [
             { radio: 100, color: "#e74c3c", label: "100 m" },
@@ -277,6 +320,7 @@
         }).addTo(map);
 
         const mapElement = document.getElementById('map');
+        const pullIndicator = document.getElementById('pull-refresh-indicator');
 
         function escapeHtml(texto) {
             return String(texto ?? "")
@@ -368,7 +412,7 @@
 
         async function descargarArchivo(url, nombreArchivo) {
             try {
-                let respuesta = await fetch(url);
+                let respuesta = await fetch(url, { cache: "no-store" });
                 if (!respuesta.ok) throw new Error('Error al descargar');
                 let blob = await respuesta.blob();
                 let blobUrl = window.URL.createObjectURL(blob);
@@ -473,7 +517,7 @@
         async function toggleBasesKml(kmlUrl, nombreObra, poligono) {
             if (!basesPorObra[nombreObra]) {
                 try {
-                    let respuesta = await fetch(kmlUrl);
+                    let respuesta = await fetch(kmlUrl, { cache: "no-store" });
                     if (!respuesta.ok) return;
                     let kmlText = await respuesta.text();
 
@@ -866,9 +910,11 @@
             try {
                 let [resResumen, resDetalle] = await Promise.all([
                     fetch(`${SUPABASE_URL}/rest/v1/resumen_obras?select=*`, { 
+                        cache: "no-store",
                         headers: { "apikey": SUPABASE_KEY, "Authorization": `Bearer ${SUPABASE_KEY}` } 
                     }),
                     fetch(`${SUPABASE_URL}/rest/v1/detalle_personal_obras?select=*`, { 
+                        cache: "no-store",
                         headers: { "apikey": SUPABASE_KEY, "Authorization": `Bearer ${SUPABASE_KEY}` } 
                     })
                 ]);
@@ -1047,7 +1093,92 @@
             }
         }
 
-        cargarDatosSupabase();
+        async function refrescarVistaDesdeGesto() {
+            if (actualizandoVista) return;
+            actualizandoVista = true;
+
+            if (pullIndicator) {
+                pullIndicator.textContent = "🔄 Actualizando vista...";
+                pullIndicator.style.top = "14px";
+                pullIndicator.classList.add("visible");
+            }
+
+            try {
+                limpiarSeleccionAnterior();
+                obraSeleccionadaId = null;
+                document.getElementById('dropdown-title').innerText = '📍 Seleccionar Obra...';
+                await limpiarCacheAlIniciar();
+                await cargarDatosSupabase();
+                if (satelliteLayer && satelliteLayer.redraw) {
+                    satelliteLayer.redraw();
+                }
+            } finally {
+                actualizandoVista = false;
+                if (pullIndicator) {
+                    setTimeout(() => {
+                        pullIndicator.classList.remove("visible");
+                        pullIndicator.style.top = "-56px";
+                    }, 450);
+                }
+            }
+        }
+
+        (function configurarDeslizarArribaActualizar() {
+            const ZONA_SUPERIOR_MAX_Y = 70;
+            const UMBRAL_DESLIZAMIENTO_PX = 85;
+            let touchStartY = null;
+            let gestoValidoDesdeArriba = false;
+            let distanciaActual = 0;
+
+            document.addEventListener('touchstart', (e) => {
+                if (actualizandoVista || !e.touches || e.touches.length !== 1) return;
+                const y = e.touches[0].clientY;
+                if (y <= ZONA_SUPERIOR_MAX_Y) {
+                    touchStartY = y;
+                    gestoValidoDesdeArriba = true;
+                    distanciaActual = 0;
+                } else {
+                    gestoValidoDesdeArriba = false;
+                }
+            }, { passive: true });
+
+            document.addEventListener('touchmove', (e) => {
+                if (!gestoValidoDesdeArriba || touchStartY === null || !e.touches || e.touches.length !== 1) return;
+                const deltaY = e.touches[0].clientY - touchStartY;
+                if (deltaY > 0) {
+                    distanciaActual = Math.min(deltaY, 150);
+                    if (pullIndicator && distanciaActual > 12) {
+                        const topPx = Math.min(-56 + distanciaActual * 0.48, 18);
+                        pullIndicator.style.top = `${topPx}px`;
+                        pullIndicator.classList.add("visible");
+                        pullIndicator.textContent = distanciaActual >= UMBRAL_DESLIZAMIENTO_PX
+                            ? "⬆️ Suelta para actualizar"
+                            : "⬇️ Desliza para actualizar vista";
+                    }
+                }
+            }, { passive: true });
+
+            document.addEventListener('touchend', () => {
+                if (!gestoValidoDesdeArriba) return;
+                const disparar = distanciaActual >= UMBRAL_DESLIZAMIENTO_PX;
+                touchStartY = null;
+                gestoValidoDesdeArriba = false;
+                distanciaActual = 0;
+
+                if (disparar) {
+                    refrescarVistaDesdeGesto();
+                } else if (pullIndicator && !actualizandoVista) {
+                    pullIndicator.classList.remove("visible");
+                    pullIndicator.style.top = "-56px";
+                }
+            }, { passive: true });
+        })();
+
+        (async function iniciarApp() {
+            await limpiarCacheAlIniciar();
+            await cargarDatosSupabase();
+        })();
+
         L.control.layers({ "Satélite (Esri)": satelliteLayer }, { "Obras": obrasGroup, "Parcelas Dibujadas": parcelasGroup, "Bases KML": basesGroup, "Mi Ubicación": userLocationGroup }, { collapsed: true }).addTo(map);
     </script>
 </body>
