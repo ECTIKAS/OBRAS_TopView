@@ -272,6 +272,7 @@
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
     <script>
         const DURACION_PULSACION_PARCELA_MS = 5000;
+        const TOLERANCIA_MOVIMIENTO_HOLD_PX = 14;
 
         async function limpiarCacheAlIniciar() {
             try {
@@ -446,37 +447,31 @@
                 "Prefer": "return=representation"
             };
 
-            let url = `${SUPABASE_URL}/rest/v1/resumen_obras`;
-            if (idObra) {
-                url += `?ID=eq.${encodeURIComponent(idObra)}`;
-            } else {
-                url += `?NOMBRE_OBRA=eq.${encodeURIComponent(nombreObra)}`;
-            }
-
-            const res = await fetch(url, {
-                method: "PATCH",
-                headers,
-                body: JSON.stringify({ "PARCELA OK": "SI" })
-            });
-
-            if (!res.ok) {
-                const errText = await res.text();
-                throw new Error(`HTTP ${res.status}: ${errText}`);
-            }
-
-            const updated = await res.json();
-            if ((!Array.isArray(updated) || updated.length === 0) && idObra && nombreObra) {
-                const resByName = await fetch(
-                    `${SUPABASE_URL}/rest/v1/resumen_obras?NOMBRE_OBRA=eq.${encodeURIComponent(nombreObra)}`,
-                    {
-                        method: "PATCH",
-                        headers,
-                        body: JSON.stringify({ "PARCELA OK": "SI" })
-                    }
-                );
-                if (!resByName.ok) {
-                    throw new Error(`HTTP ${resByName.status}`);
+            const intentarPatch = async (filtroQuery) => {
+                const url = `${SUPABASE_URL}/rest/v1/resumen_obras?${filtroQuery}`;
+                const res = await fetch(url, {
+                    method: "PATCH",
+                    headers,
+                    body: JSON.stringify({ "PARCELA OK": "SI" })
+                });
+                if (!res.ok) {
+                    const errText = await res.text();
+                    throw new Error(`HTTP ${res.status}: ${errText}`);
                 }
+                const data = await res.json();
+                return Array.isArray(data) && data.length > 0;
+            };
+
+            if (idObra) {
+                const okPorId = await intentarPatch(`ID=eq.${encodeURIComponent(idObra)}`);
+                if (okPorId) return;
+                const okPorIdMin = await intentarPatch(`id=eq.${encodeURIComponent(idObra)}`);
+                if (okPorIdMin) return;
+            }
+            if (nombreObra) {
+                const okPorNombre = await intentarPatch(`NOMBRE_OBRA=eq.${encodeURIComponent(nombreObra)}`);
+                if (okPorNombre) return;
+                await intentarPatch(`nombre_obra=eq.${encodeURIComponent(nombreObra)}`);
             }
         }
 
@@ -771,19 +766,47 @@
             if (!poligono) return;
             if (parcelaOk) {
                 poligono.setStyle({
-                    color: '#ff0000',
+                    color: '#00ff00',
                     weight: 3.5,
-                    fillColor: '#ff0000',
+                    fillColor: '#00ff00',
                     fillOpacity: 0.25
                 });
             } else {
                 poligono.setStyle({
-                    color: '#00ff00',
+                    color: '#ff0000',
                     weight: 3,
-                    fillColor: '#00ff00',
+                    fillColor: '#ff0000',
                     fillOpacity: 0.25
                 });
             }
+            if (typeof poligono.redraw === 'function') {
+                poligono.redraw();
+            }
+        }
+
+        function extraerPuntoCliente(e) {
+            if (e && e.touches && e.touches.length > 0) {
+                return { x: e.touches[0].clientX, y: e.touches[0].clientY };
+            }
+            if (e && e.changedTouches && e.changedTouches.length > 0) {
+                return { x: e.changedTouches[0].clientX, y: e.changedTouches[0].clientY };
+            }
+            if (e && e.originalEvent) {
+                const orig = e.originalEvent;
+                if (orig.touches && orig.touches.length > 0) {
+                    return { x: orig.touches[0].clientX, y: orig.touches[0].clientY };
+                }
+                if (orig.changedTouches && orig.changedTouches.length > 0) {
+                    return { x: orig.changedTouches[0].clientX, y: orig.changedTouches[0].clientY };
+                }
+                if (typeof orig.clientX === 'number' && typeof orig.clientY === 'number') {
+                    return { x: orig.clientX, y: orig.clientY };
+                }
+            }
+            if (e && typeof e.clientX === 'number' && typeof e.clientY === 'number') {
+                return { x: e.clientX, y: e.clientY };
+            }
+            return null;
         }
 
         function configurarPulsacionLargaParcela(poligono, keyId, nombreObra, kmlUrl) {
@@ -791,6 +814,7 @@
             let progressInterval = null;
             let holdStart = 0;
             let holdCompletedAt = 0;
+            let inicioPunto = null;
 
             const cancelarHold = () => {
                 if (holdTimer) {
@@ -801,50 +825,72 @@
                     clearInterval(progressInterval);
                     progressInterval = null;
                 }
-                if (parcelaToast && parcelaToast.dataset.holdingKey === keyId && (Date.now() - holdCompletedAt > 600)) {
+                inicioPunto = null;
+                if (parcelaToast && parcelaToast.dataset.holdingKey === keyId && (Date.now() - holdCompletedAt > 800)) {
                     parcelaToast.classList.remove('show');
                     delete parcelaToast.dataset.holdingKey;
                 }
             };
 
-            const iniciarHold = () => {
+            const completarHold = async () => {
+                holdCompletedAt = Date.now();
+                cancelarHold();
+
+                const info = datosUbicacionesMenu[keyId] || {};
+                info.parcelaOk = true;
+                aplicarEstiloParcelaSegunEstado(poligono, true);
+                mostrarEtiquetaDebajoParcela(keyId, nombreObra, poligono);
+                mostrarAvisoParcela(`✅ ${nombreObra}: PARCELA OK = SI (borde verde)`, 4000);
+
+                try {
+                    await marcarParcelaOkEnSupabase(info.idObra, nombreObra);
+                } catch (err) {
+                    console.error("Error al guardar PARCELA OK:", err);
+                    mostrarAvisoParcela(`⚠️ Borde verde aplicado, pero error en Supabase: ${err.message}`, 5000);
+                }
+            };
+
+            const iniciarHold = (e) => {
+                if (holdTimer && (Date.now() - holdStart < 400)) return;
                 cancelarHold();
                 holdStart = Date.now();
+                inicioPunto = extraerPuntoCliente(e);
+
                 if (parcelaToast) {
                     parcelaToast.dataset.holdingKey = keyId;
                 }
-                mostrarAvisoParcela(`⏳ Mantén pulsado 5s para PARCELA OK = SI (${nombreObra})...`, 5200);
+                mostrarAvisoParcela(`⏳ Mantén pulsado 5s para PARCELA OK = SI (${nombreObra})...`, 5500);
 
                 progressInterval = setInterval(() => {
                     const transcurrido = Date.now() - holdStart;
                     const segRestantes = Math.max(0.1, ((DURACION_PULSACION_PARCELA_MS - transcurrido) / 1000)).toFixed(1);
                     if (transcurrido < DURACION_PULSACION_PARCELA_MS) {
-                        mostrarAvisoParcela(`⏳ ${nombreObra}: mantén ${segRestantes}s para fijar PARCELA OK = SI`, 5200);
+                        mostrarAvisoParcela(`⏳ ${nombreObra}: mantén ${segRestantes}s para fijar PARCELA OK = SI`, 5500);
                     }
-                }, 200);
+                }, 250);
 
-                holdTimer = setTimeout(async () => {
-                    holdCompletedAt = Date.now();
-                    cancelarHold();
-
-                    const info = datosUbicacionesMenu[keyId] || {};
-                    info.parcelaOk = true;
-                    aplicarEstiloParcelaSegunEstado(poligono, true);
-                    mostrarEtiquetaDebajoParcela(keyId, nombreObra, poligono);
-                    mostrarAvisoParcela(`💾 Guardando PARCELA OK = SI para ${nombreObra}...`, 4000);
-
-                    try {
-                        await marcarParcelaOkEnSupabase(info.idObra, nombreObra);
-                        mostrarAvisoParcela(`✅ ${nombreObra}: PARCELA OK = SI en Supabase (borde rojo)`, 4000);
-                    } catch (err) {
-                        console.error("Error al guardar PARCELA OK:", err);
-                        mostrarAvisoParcela(`❌ Error guardando PARCELA OK en ${nombreObra}`, 4000);
-                    }
+                holdTimer = setTimeout(() => {
+                    completarHold();
                 }, DURACION_PULSACION_PARCELA_MS);
             };
 
-            poligono.on('mousedown touchstart', () => {
-                iniciarHold();
+            const comprobarMovimiento = (e) => {
+                if (!holdTimer || !inicioPunto) return;
+                const actual = extraerPuntoCliente(e);
+                if (!actual) return;
+                const dx = actual.x - inicioPunto.x;
+                const dy = actual.y - inicioPunto.y;
+                if (Math.hypot(dx, dy) > TOLERANCIA_MOVIMIENTO_HOLD_PX) {
+                    cancelarHold();
+                }
+            };
+
+            poligono.on('mousedown touchstart', (e) => {
+                iniciarHold(e);
+            });
+
+            poligono.on('mousemove touchmove', (e) => {
+                comprobarMovimiento(e);
             });
 
             poligono.on('mouseup touchend touchcancel dragstart', () => {
@@ -853,7 +899,7 @@
 
             poligono.on('click', (e) => {
                 L.DomEvent.stopPropagation(e);
-                if (Date.now() - holdCompletedAt < 800) {
+                if (Date.now() - holdCompletedAt < 1000) {
                     return;
                 }
                 toggleBasesKml(kmlUrl, nombreObra, poligono);
@@ -868,9 +914,9 @@
                 if (coordenadas.length === 0) return;
 
                 poligono = L.polygon(coordenadas, {
-                    color: '#00ff00',
+                    color: '#ff0000',
                     weight: 3,
-                    fillColor: '#00ff00',
+                    fillColor: '#ff0000',
                     fillOpacity: 0.25
                 });
                 aplicarEstiloParcelaSegunEstado(poligono, Boolean(info.parcelaOk));
