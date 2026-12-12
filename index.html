@@ -223,7 +223,7 @@
         #btn-zoom-todo { bottom: 20px; right: 15px; }
         #btn-mi-ubicacion { bottom: 70px; right: 15px; }
 
-        #pull-refresh-indicator, #parcela-hold-toast {
+        #pull-refresh-indicator {
             position: fixed;
             left: 50%;
             transform: translateX(-50%);
@@ -238,8 +238,6 @@
             box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
             pointer-events: none;
             white-space: nowrap;
-        }
-        #pull-refresh-indicator {
             top: -56px;
             transition: transform 0.15s ease, top 0.15s ease, opacity 0.15s ease;
             opacity: 0;
@@ -247,18 +245,10 @@
         #pull-refresh-indicator.visible {
             opacity: 1;
         }
-        #parcela-hold-toast {
-            bottom: 125px;
-            display: none;
-        }
-        #parcela-hold-toast.show {
-            display: block;
-        }
     </style>
 </head>
 <body>
     <div id="pull-refresh-indicator">⬇️ Desliza para actualizar</div>
-    <div id="parcela-hold-toast"></div>
     <div id="custom-dropdown-container">
         <div class="dropdown-header" onclick="document.getElementById('custom-dropdown-list').classList.toggle('show')">
             <span id="dropdown-title">📍 Seleccionar Obra...</span><small>▼</small>
@@ -272,7 +262,7 @@
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
     <script>
         const DURACION_PULSACION_PARCELA_MS = 5000;
-        const TOLERANCIA_MOVIMIENTO_HOLD_PX = 14;
+        const TOLERANCIA_MOVIMIENTO_HOLD_PX = 18;
 
         async function limpiarCacheAlIniciar() {
             try {
@@ -392,18 +382,6 @@
 
         const mapElement = document.getElementById('map');
         const pullIndicator = document.getElementById('pull-refresh-indicator');
-        const parcelaToast = document.getElementById('parcela-hold-toast');
-        let toastTimer = null;
-
-        function mostrarAvisoParcela(mensaje, duracionMs = 3000) {
-            if (!parcelaToast) return;
-            parcelaToast.textContent = mensaje;
-            parcelaToast.classList.add('show');
-            if (toastTimer) clearTimeout(toastTimer);
-            toastTimer = setTimeout(() => {
-                parcelaToast.classList.remove('show');
-            }, duracionMs);
-        }
 
         function escapeHtml(texto) {
             return String(texto ?? "")
@@ -447,12 +425,12 @@
                 "Prefer": "return=representation"
             };
 
-            const intentarPatch = async (filtroQuery) => {
+            const intentarPatch = async (filtroQuery, payload) => {
                 const url = `${SUPABASE_URL}/rest/v1/resumen_obras?${filtroQuery}`;
                 const res = await fetch(url, {
                     method: "PATCH",
                     headers,
-                    body: JSON.stringify({ "PARCELA OK": "SI" })
+                    body: JSON.stringify(payload)
                 });
                 if (!res.ok) {
                     const errText = await res.text();
@@ -462,17 +440,24 @@
                 return Array.isArray(data) && data.length > 0;
             };
 
-            if (idObra) {
-                const okPorId = await intentarPatch(`ID=eq.${encodeURIComponent(idObra)}`);
-                if (okPorId) return;
-                const okPorIdMin = await intentarPatch(`id=eq.${encodeURIComponent(idObra)}`);
-                if (okPorIdMin) return;
+            const payloads = [{ "PARCELA_OK": "SI" }, { "PARCELA OK": "SI" }];
+
+            for (const payload of payloads) {
+                if (idObra) {
+                    const okId = await intentarPatch(`ID=eq.${encodeURIComponent(idObra)}`, payload).catch(() => false);
+                    if (okId) return;
+                    const okIdMin = await intentarPatch(`id=eq.${encodeURIComponent(idObra)}`, payload).catch(() => false);
+                    if (okIdMin) return;
+                }
+                if (nombreObra) {
+                    const okNom = await intentarPatch(`NOMBRE_OBRA=eq.${encodeURIComponent(nombreObra)}`, payload).catch(() => false);
+                    if (okNom) return;
+                    const okNomMin = await intentarPatch(`nombre_obra=eq.${encodeURIComponent(nombreObra)}`, payload).catch(() => false);
+                    if (okNomMin) return;
+                }
             }
-            if (nombreObra) {
-                const okPorNombre = await intentarPatch(`NOMBRE_OBRA=eq.${encodeURIComponent(nombreObra)}`);
-                if (okPorNombre) return;
-                await intentarPatch(`nombre_obra=eq.${encodeURIComponent(nombreObra)}`);
-            }
+
+            throw new Error("No se encontró la fila en resumen_obras para actualizar PARCELA_OK");
         }
 
         function marcarObraSeleccionadaEnDropdown(keyId) {
@@ -629,7 +614,7 @@
             if (!bounds.isValid()) return;
 
             const d = datosUbicacionesMenu[keyId] || {};
-            const badgeOk = d.parcelaOk ? " · PARCELA OK: SI" : "";
+            const badgeOk = d.parcelaOk ? " · PARCELA_OK: SI" : "";
             const textoEtiqueta = `${nombreObra}${badgeOk}`;
 
             const puntoInferior = [bounds.getSouth(), bounds.getCenter().lng];
@@ -811,25 +796,24 @@
 
         function configurarPulsacionLargaParcela(poligono, keyId, nombreObra, kmlUrl) {
             let holdTimer = null;
-            let progressInterval = null;
             let holdStart = 0;
             let holdCompletedAt = 0;
             let inicioPunto = null;
+            let draggingEstabaActivo = map.dragging && map.dragging.enabled();
+
+            const restaurarArrastreMapa = () => {
+                if (map.dragging && draggingEstabaActivo && !map.dragging.enabled()) {
+                    map.dragging.enable();
+                }
+            };
 
             const cancelarHold = () => {
                 if (holdTimer) {
                     clearTimeout(holdTimer);
                     holdTimer = null;
                 }
-                if (progressInterval) {
-                    clearInterval(progressInterval);
-                    progressInterval = null;
-                }
                 inicioPunto = null;
-                if (parcelaToast && parcelaToast.dataset.holdingKey === keyId && (Date.now() - holdCompletedAt > 800)) {
-                    parcelaToast.classList.remove('show');
-                    delete parcelaToast.dataset.holdingKey;
-                }
+                restaurarArrastreMapa();
             };
 
             const completarHold = async () => {
@@ -840,34 +824,27 @@
                 info.parcelaOk = true;
                 aplicarEstiloParcelaSegunEstado(poligono, true);
                 mostrarEtiquetaDebajoParcela(keyId, nombreObra, poligono);
-                mostrarAvisoParcela(`✅ ${nombreObra}: PARCELA OK = SI (borde verde)`, 4000);
 
                 try {
                     await marcarParcelaOkEnSupabase(info.idObra, nombreObra);
                 } catch (err) {
-                    console.error("Error al guardar PARCELA OK:", err);
-                    mostrarAvisoParcela(`⚠️ Borde verde aplicado, pero error en Supabase: ${err.message}`, 5000);
+                    console.error("Error al actualizar PARCELA_OK en Supabase:", err);
                 }
             };
 
             const iniciarHold = (e) => {
-                if (holdTimer && (Date.now() - holdStart < 400)) return;
+                if (holdTimer && (Date.now() - holdStart < 300)) return;
+                if (e && e.originalEvent && typeof e.originalEvent.button === 'number' && e.originalEvent.button !== 0) {
+                    return;
+                }
                 cancelarHold();
                 holdStart = Date.now();
                 inicioPunto = extraerPuntoCliente(e);
 
-                if (parcelaToast) {
-                    parcelaToast.dataset.holdingKey = keyId;
+                draggingEstabaActivo = Boolean(map.dragging && map.dragging.enabled());
+                if (draggingEstabaActivo && map.dragging) {
+                    map.dragging.disable();
                 }
-                mostrarAvisoParcela(`⏳ Mantén pulsado 5s para PARCELA OK = SI (${nombreObra})...`, 5500);
-
-                progressInterval = setInterval(() => {
-                    const transcurrido = Date.now() - holdStart;
-                    const segRestantes = Math.max(0.1, ((DURACION_PULSACION_PARCELA_MS - transcurrido) / 1000)).toFixed(1);
-                    if (transcurrido < DURACION_PULSACION_PARCELA_MS) {
-                        mostrarAvisoParcela(`⏳ ${nombreObra}: mantén ${segRestantes}s para fijar PARCELA OK = SI`, 5500);
-                    }
-                }, 250);
 
                 holdTimer = setTimeout(() => {
                     completarHold();
@@ -897,9 +874,13 @@
                 cancelarHold();
             });
 
+            window.addEventListener('mouseup', cancelarHold);
+            window.addEventListener('touchend', cancelarHold);
+            window.addEventListener('touchcancel', cancelarHold);
+
             poligono.on('click', (e) => {
                 L.DomEvent.stopPropagation(e);
-                if (Date.now() - holdCompletedAt < 1000) {
+                if (Date.now() - holdCompletedAt < 1200) {
                     return;
                 }
                 toggleBasesKml(kmlUrl, nombreObra, poligono);
@@ -1239,7 +1220,7 @@
                         let ubicacionObra = obtenerCampo(obra, "UBICACION", "ubicacion", "enlace_maps");
                         let coordsObra = obtenerCampo(obra, "COORDENADAS OBRA", "coordenadas_obra");
                         let gmlDxfObra = obtenerCampo(obra, "GML_DXF", "gml_dxf");
-                        let parcelaOk = esParcelaOkValor(obtenerCampo(obra, "PARCELA OK", "parcela_ok"));
+                        let parcelaOk = esParcelaOkValor(obtenerCampo(obra, "PARCELA_OK", "PARCELA OK", "parcela_ok"));
 
                         if (!nombreObra) continue;
 
@@ -1295,7 +1276,7 @@
                                 
                                 <div id="det_${keyId}" class="detalles-completos">
                                     <p><strong>ID:</strong> ${escapeHtml(idObra || "-")}</p>
-                                    <p><strong>Parcela OK:</strong> ${parcelaOk ? "SI" : "NO"}</p>
+                                    <p><strong>PARCELA_OK:</strong> ${parcelaOk ? "SI" : "NO"}</p>
                                     <p><strong>Coordenadas:</strong> ${escapeHtml(coordsObra || "-")}</p>
                                     <p><strong>Código Obra:</strong> ${escapeHtml(codigoObra || "-")}</p>
                                     <p><strong>Forma de Parte:</strong> ${escapeHtml(formaParte || "-")}</p>
