@@ -771,10 +771,10 @@
             if (!poligono) return;
             if (parcelaOk) {
                 poligono.setStyle({
-                    color: '#ffd600',
+                    color: '#ff0000',
                     weight: 3.5,
-                    fillColor: '#fff176',
-                    fillOpacity: 0.35
+                    fillColor: '#ff0000',
+                    fillOpacity: 0.25
                 });
             } else {
                 poligono.setStyle({
@@ -790,7 +790,7 @@
             let holdTimer = null;
             let progressInterval = null;
             let holdStart = 0;
-            let holdCompleted = false;
+            let holdCompletedAt = 0;
 
             const cancelarHold = () => {
                 if (holdTimer) {
@@ -801,14 +801,14 @@
                     clearInterval(progressInterval);
                     progressInterval = null;
                 }
-                if (!holdCompleted && parcelaToast && parcelaToast.dataset.holdingKey === keyId) {
+                if (parcelaToast && parcelaToast.dataset.holdingKey === keyId && (Date.now() - holdCompletedAt > 600)) {
                     parcelaToast.classList.remove('show');
                     delete parcelaToast.dataset.holdingKey;
                 }
             };
 
-            const iniciarHold = (e) => {
-                holdCompleted = false;
+            const iniciarHold = () => {
+                cancelarHold();
                 holdStart = Date.now();
                 if (parcelaToast) {
                     parcelaToast.dataset.holdingKey = keyId;
@@ -824,16 +824,18 @@
                 }, 200);
 
                 holdTimer = setTimeout(async () => {
+                    holdCompletedAt = Date.now();
                     cancelarHold();
-                    holdCompleted = true;
+
                     const info = datosUbicacionesMenu[keyId] || {};
+                    info.parcelaOk = true;
+                    aplicarEstiloParcelaSegunEstado(poligono, true);
+                    mostrarEtiquetaDebajoParcela(keyId, nombreObra, poligono);
                     mostrarAvisoParcela(`💾 Guardando PARCELA OK = SI para ${nombreObra}...`, 4000);
+
                     try {
                         await marcarParcelaOkEnSupabase(info.idObra, nombreObra);
-                        info.parcelaOk = true;
-                        aplicarEstiloParcelaSegunEstado(poligono, true);
-                        mostrarEtiquetaDebajoParcela(keyId, nombreObra, poligono);
-                        mostrarAvisoParcela(`✅ ${nombreObra}: PARCELA OK = SI guardado y bloqueado`, 4000);
+                        mostrarAvisoParcela(`✅ ${nombreObra}: PARCELA OK = SI en Supabase (borde rojo)`, 4000);
                     } catch (err) {
                         console.error("Error al guardar PARCELA OK:", err);
                         mostrarAvisoParcela(`❌ Error guardando PARCELA OK en ${nombreObra}`, 4000);
@@ -841,18 +843,17 @@
                 }, DURACION_PULSACION_PARCELA_MS);
             };
 
-            poligono.on('mousedown touchstart', (e) => {
-                iniciarHold(e);
+            poligono.on('mousedown touchstart', () => {
+                iniciarHold();
             });
 
-            poligono.on('mouseup touchend touchcancel mouseout dragstart', () => {
+            poligono.on('mouseup touchend touchcancel dragstart', () => {
                 cancelarHold();
             });
 
             poligono.on('click', (e) => {
                 L.DomEvent.stopPropagation(e);
-                if (holdCompleted) {
-                    holdCompleted = false;
+                if (Date.now() - holdCompletedAt < 800) {
                     return;
                 }
                 toggleBasesKml(kmlUrl, nombreObra, poligono);
