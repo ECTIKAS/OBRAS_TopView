@@ -10,7 +10,7 @@
     <title>Mapa de Obras de Topografía y Catastro</title>
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
     <style>
-        body, html, #map { margin: 0; padding: 0; height: 100%; width: 100%; font-family: Arial, sans-serif; background: #1a1a2e; }
+        body, html, #map { margin: 0; padding: 0; height: 100%; width: 100%; font-family: Arial, sans-serif; background: #1a1a2e; touch-action: none; }
 
         .leaflet-control-attribution,
         .leaflet-control-container .leaflet-control-attribution,
@@ -262,7 +262,7 @@
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
     <script>
         const DURACION_PULSACION_PARCELA_MS = 5000;
-        const TOLERANCIA_MOVIMIENTO_HOLD_PX = 18;
+        const TOLERANCIA_MOVIMIENTO_HOLD_PX = 20;
 
         async function limpiarCacheAlIniciar() {
             try {
@@ -769,36 +769,39 @@
             }
         }
 
-        function extraerPuntoCliente(e) {
-            if (e && e.touches && e.touches.length > 0) {
-                return { x: e.touches[0].clientX, y: e.touches[0].clientY };
+        function puntoDentroDePoligono(latlng, poligono) {
+            if (!latlng || !poligono || !parcelasGroup.hasLayer(poligono)) return false;
+            const bounds = poligono.getBounds();
+            if (!bounds.isValid() || !bounds.contains(latlng)) return false;
+
+            const latlngs = poligono.getLatLngs();
+            const anillo = Array.isArray(latlngs[0]) && Array.isArray(latlngs[0][0]) ? latlngs[0][0] : (Array.isArray(latlngs[0]) ? latlngs[0] : latlngs);
+            if (!Array.isArray(anillo) || anillo.length < 3) return true;
+
+            let dentro = false;
+            const x = latlng.lng;
+            const y = latlng.lat;
+            for (let i = 0, j = anillo.length - 1; i < anillo.length; j = i++) {
+                const xi = anillo[i].lng, yi = anillo[i].lat;
+                const xj = anillo[j].lng, yj = anillo[j].lat;
+                const intersecta = ((yi > y) !== (yj > y)) && (x < (xj - xi) * (y - yi) / ((yj - yi) || 1e-12) + xi);
+                if (intersecta) dentro = !dentro;
             }
-            if (e && e.changedTouches && e.changedTouches.length > 0) {
-                return { x: e.changedTouches[0].clientX, y: e.changedTouches[0].clientY };
-            }
-            if (e && e.originalEvent) {
-                const orig = e.originalEvent;
-                if (orig.touches && orig.touches.length > 0) {
-                    return { x: orig.touches[0].clientX, y: orig.touches[0].clientY };
-                }
-                if (orig.changedTouches && orig.changedTouches.length > 0) {
-                    return { x: orig.changedTouches[0].clientX, y: orig.changedTouches[0].clientY };
-                }
-                if (typeof orig.clientX === 'number' && typeof orig.clientY === 'number') {
-                    return { x: orig.clientX, y: orig.clientY };
-                }
-            }
-            if (e && typeof e.clientX === 'number' && typeof e.clientY === 'number') {
-                return { x: e.clientX, y: e.clientY };
-            }
-            return null;
+            return dentro;
+        }
+
+        function touchToLatLng(touch) {
+            if (!touch) return null;
+            const rect = map.getContainer().getBoundingClientRect();
+            const point = L.point(touch.clientX - rect.left, touch.clientY - rect.top);
+            return map.containerPointToLatLng(point);
         }
 
         function configurarPulsacionLargaParcela(poligono, keyId, nombreObra, kmlUrl) {
             let holdTimer = null;
             let holdStart = 0;
             let holdCompletedAt = 0;
-            let inicioPunto = null;
+            let inicioTouch = null;
             let draggingEstabaActivo = map.dragging && map.dragging.enabled();
 
             const restaurarArrastreMapa = () => {
@@ -812,7 +815,7 @@
                     clearTimeout(holdTimer);
                     holdTimer = null;
                 }
-                inicioPunto = null;
+                inicioTouch = null;
                 restaurarArrastreMapa();
             };
 
@@ -832,14 +835,15 @@
                 }
             };
 
-            const iniciarHold = (e) => {
+            const iniciarHoldMouse = (e) => {
                 if (holdTimer && (Date.now() - holdStart < 300)) return;
                 if (e && e.originalEvent && typeof e.originalEvent.button === 'number' && e.originalEvent.button !== 0) {
                     return;
                 }
                 cancelarHold();
                 holdStart = Date.now();
-                inicioPunto = extraerPuntoCliente(e);
+                const orig = e && e.originalEvent ? e.originalEvent : e;
+                inicioTouch = orig && typeof orig.clientX === 'number' ? { x: orig.clientX, y: orig.clientY } : null;
 
                 draggingEstabaActivo = Boolean(map.dragging && map.dragging.enabled());
                 if (draggingEstabaActivo && map.dragging) {
@@ -851,32 +855,60 @@
                 }, DURACION_PULSACION_PARCELA_MS);
             };
 
-            const comprobarMovimiento = (e) => {
-                if (!holdTimer || !inicioPunto) return;
-                const actual = extraerPuntoCliente(e);
-                if (!actual) return;
-                const dx = actual.x - inicioPunto.x;
-                const dy = actual.y - inicioPunto.y;
-                if (Math.hypot(dx, dy) > TOLERANCIA_MOVIMIENTO_HOLD_PX) {
+            const comprobarMovimientoMouse = (e) => {
+                if (!holdTimer || !inicioTouch) return;
+                const orig = e && e.originalEvent ? e.originalEvent : e;
+                if (!orig || typeof orig.clientX !== 'number') return;
+                if (Math.hypot(orig.clientX - inicioTouch.x, orig.clientY - inicioTouch.y) > TOLERANCIA_MOVIMIENTO_HOLD_PX) {
                     cancelarHold();
                 }
             };
 
-            poligono.on('mousedown touchstart', (e) => {
-                iniciarHold(e);
-            });
-
-            poligono.on('mousemove touchmove', (e) => {
-                comprobarMovimiento(e);
-            });
-
-            poligono.on('mouseup touchend touchcancel dragstart', () => {
-                cancelarHold();
-            });
-
+            poligono.on('mousedown', iniciarHoldMouse);
+            poligono.on('mousemove', comprobarMovimientoMouse);
+            poligono.on('mouseup dragstart', cancelarHold);
             window.addEventListener('mouseup', cancelarHold);
-            window.addEventListener('touchend', cancelarHold);
-            window.addEventListener('touchcancel', cancelarHold);
+
+            const container = map.getContainer();
+            const onContainerTouchStart = (e) => {
+                if (!e.touches || e.touches.length !== 1) {
+                    cancelarHold();
+                    return;
+                }
+                const t = e.touches[0];
+                const latlng = touchToLatLng(t);
+                if (!puntoDentroDePoligono(latlng, poligono)) return;
+
+                cancelarHold();
+                holdStart = Date.now();
+                inicioTouch = { x: t.clientX, y: t.clientY };
+
+                draggingEstabaActivo = Boolean(map.dragging && map.dragging.enabled());
+                if (draggingEstabaActivo && map.dragging) {
+                    map.dragging.disable();
+                }
+
+                holdTimer = setTimeout(() => {
+                    completarHold();
+                }, DURACION_PULSACION_PARCELA_MS);
+            };
+
+            const onContainerTouchMove = (e) => {
+                if (!holdTimer || !inicioTouch || !e.touches || e.touches.length !== 1) return;
+                const t = e.touches[0];
+                if (Math.hypot(t.clientX - inicioTouch.x, t.clientY - inicioTouch.y) > TOLERANCIA_MOVIMIENTO_HOLD_PX) {
+                    cancelarHold();
+                }
+            };
+
+            const onContainerTouchEnd = () => {
+                cancelarHold();
+            };
+
+            container.addEventListener('touchstart', onContainerTouchStart, { passive: true });
+            container.addEventListener('touchmove', onContainerTouchMove, { passive: true });
+            container.addEventListener('touchend', onContainerTouchEnd, { passive: true });
+            container.addEventListener('touchcancel', onContainerTouchEnd, { passive: true });
 
             poligono.on('click', (e) => {
                 L.DomEvent.stopPropagation(e);
