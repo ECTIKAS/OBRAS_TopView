@@ -1,0 +1,172 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kml xmlns="http://www.opengis.net/kml/2.2" xmlns:gx="http://www.google.com/kml/ext/2.2">
+    <Document id="7897">
+        <Folder id="7898">
+            <Style id="7902">
+                <IconStyle id="7903">
+                    <color>ff0000ff</color>
+                    <colorMode>normal</colorMode>
+                    <scale>0.8</scale>
+                    <heading>0</heading>
+                    <Icon id="7904">
+                        <href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href>
+                    </Icon>
+                </IconStyle>
+            </Style>
+            <Style id="7908">
+                <IconStyle id="7909">
+                    <color>ff0000ff</color>
+                    <colorMode>normal</colorMode>
+                    <scale>0.8</scale>
+                    <heading>0</heading>
+                    <Icon id="7910">
+                        <href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href>
+                    </Icon>
+                </IconStyle>
+            </Style>
+            <Style id="7914">
+                <IconStyle id="7915">
+                    <color>ff0000ff</color>
+                    <colorMode>normal</colorMode>
+                    <scale>0.8</scale>
+                    <heading>0</heading>
+                    <Icon id="7916">
+                        <href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href>
+                    </Icon>
+                </IconStyle>
+            </Style>
+            <Style id="7920">
+                <IconStyle id="7921">
+                    <color>ff0000ff</color>
+                    <colorMode>normal</colorMode>
+                    <scale>0.8</scale>
+                    <heading>0</heading>
+                    <Icon id="7922">
+                        <href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href>
+                    </Icon>
+                </IconStyle>
+            </Style>
+            <Style id="7926">
+                <IconStyle id="7927">
+                    <color>ff0000ff</color>
+                    <colorMode>normal</colorMode>
+                    <scale>0.8</scale>
+                    <heading>0</heading>
+                    <Icon id="7928">
+                        <href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href>
+                    </Icon>
+                </IconStyle>
+            </Style>
+            <Style id="7932">
+                <IconStyle id="7933">
+                    <color>ff0000ff</color>
+                    <colorMode>normal</colorMode>
+                    <scale>0.8</scale>
+                    <heading>0</heading>
+                    <Icon id="7934">
+                        <href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href>
+                    </Icon>
+                </IconStyle>
+            </Style>
+            <name>BASES V1.bax</name>
+            <Placemark id="7900">
+                <name>A1</name>
+                <description>&lt;b&gt;UTM:&lt;/b&gt; X 319329.023 | Y 4039010.869 | Z 60.325&lt;br/&gt;&lt;div style='text-align:center;'&gt;S/F&lt;/div&gt;</description>
+                <TimeStamp id="7901">
+                    <when>2026-11-30T18:59:02.302018</when>
+                </TimeStamp>
+                <styleUrl>#7902</styleUrl>
+                <Point id="7899">
+                    <coordinates>-5.016766406167522,36.479372083942366,60.325438931523</coordinates>
+                    <altitudeMode>absolute</altitudeMode>
+                </Point>
+            </Placemark>
+            <Placemark id="7906">
+                <name>A2</name>
+                <description>&lt;b&gt;UTM:&lt;/b&gt; X 319352.494 | Y 4039005.672 | Z 59.175&lt;br/&gt;&lt;div style='text-align:center;'&gt;S/F&lt;/div&gt;</description>
+                <TimeStamp id="7907">
+                    <when>2026-11-30T18:59:02.302018</when>
+                </TimeStamp>
+                <styleUrl>#7908</styleUrl>
+                <Point id="7905">
+                    <coordinates>-5.016503343668647,36.479329686527564,59.17477527403133</coordinates>
+                    <altitudeMode>absolute</altitudeMode>
+                </Point>
+            </Placemark>
+            <Placemark id="7912">
+                <name>A3</name>
+                <description>&lt;b&gt;UTM:&lt;/b&gt; X 319398.628 | Y 4039013.694 | Z 55.003&lt;br/&gt;&lt;div style='text-align:center;'&gt;S/F&lt;/div&gt;</description>
+                <TimeStamp id="7913">
+                    <when>2026-11-30T18:59:02.302018</when>
+                </TimeStamp>
+                <styleUrl>#7914</styleUrl>
+                <Point id="7911">
+                    <coordinates>-5.015990523668646,36.479410661528114,55.00298078950943</coordinates>
+                    <altitudeMode>absolute</altitudeMode>
+                </Point>
+            </Placemark>
+            <Placemark id="7918">
+                <name>A4</name>
+                <description>&lt;b&gt;UTM:&lt;/b&gt; X 319451.530 | Y 4039030.761 | Z 47.937&lt;br/&gt;&lt;div style='text-align:center;'&gt;S/F&lt;/div&gt;</description>
+                <TimeStamp id="7919">
+                    <when>2026-11-30T18:59:02.302018</when>
+                </TimeStamp>
+                <styleUrl>#7920</styleUrl>
+                <Point id="7917">
+                    <coordinates>-5.015404312168644,36.47957439952906,47.93666372743267</coordinates>
+                    <altitudeMode>absolute</altitudeMode>
+                </Point>
+            </Placemark>
+            <Placemark id="7924">
+                <name>A5</name>
+                <description>&lt;b&gt;UTM:&lt;/b&gt; X 319471.026 | Y 4039034.733 | Z 45.405&lt;br/&gt;&lt;div style='text-align:center;'&gt;S/F&lt;/div&gt;</description>
+                <TimeStamp id="7925">
+                    <when>2026-11-30T18:59:02.302018</when>
+                </TimeStamp>
+                <styleUrl>#7926</styleUrl>
+                <Point id="7923">
+                    <coordinates>-5.015187736668644,36.4796138585294,45.404995376775666</coordinates>
+                    <altitudeMode>absolute</altitudeMode>
+                </Point>
+            </Placemark>
+            <Placemark id="7930">
+                <name>A6</name>
+                <description>&lt;b&gt;UTM:&lt;/b&gt; X 319486.927 | Y 4039037.975 | Z 43.427&lt;br/&gt;&lt;div style='text-align:center;'&gt;S/F&lt;/div&gt;</description>
+                <TimeStamp id="7931">
+                    <when>2026-11-30T18:59:02.302018</when>
+                </TimeStamp>
+                <styleUrl>#7932</styleUrl>
+                <Point id="7929">
+                    <coordinates>-5.015011095668643,36.479646066529625,43.427179979902604</coordinates>
+                    <altitudeMode>absolute</altitudeMode>
+                </Point>
+            </Placemark>
+        </Folder>
+        <Folder id="7935">
+            <Style id="7939">
+                <IconStyle id="7940">
+                    <color>ffe500ff</color>
+                    <colorMode>normal</colorMode>
+                    <scale>0.8</scale>
+                    <heading>0</heading>
+                    <Icon id="7941">
+                        <href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href>
+                    </Icon>
+                </IconStyle>
+            </Style>
+            <name>ntrip.bax</name>
+            <Placemark id="7937">
+                <name>A1</name>
+                <description>&lt;b&gt;UTM:&lt;/b&gt; X 328266.271 | Y 4042881.937 | Z 81.501&lt;br/&gt;&lt;div style='text-align:center;'&gt;S/F&lt;/div&gt;</description>
+                <TimeStamp id="7938">
+                    <when>2026-11-30T18:59:02.729478</when>
+                </TimeStamp>
+                <styleUrl>#7939</styleUrl>
+                <Point id="7936">
+                    <coordinates>-4.917915127255504,36.515895056867,81.501</coordinates>
+                    <altitudeMode>absolute</altitudeMode>
+                </Point>
+            </Placemark>
+        </Folder>
+    </Document>
+</kml>

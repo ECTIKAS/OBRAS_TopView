@@ -1,4 +1,4 @@
-const CACHE_NAME = "obras-topview-v1.1.9";
+const CACHE_NAME = "obras-topview-v1.1.10";
 
 self.addEventListener("install", event => {
   self.skipWaiting();
