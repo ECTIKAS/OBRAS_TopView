@@ -102,6 +102,22 @@
             text-overflow: ellipsis;
         }
 
+        .popup-comentario {
+            background: rgba(20, 20, 25, 0.9);
+            border: 1px solid rgba(255, 255, 255, 0.25);
+            border-radius: 10px;
+            padding: 8px 10px;
+            color: #ffffff;
+            font-size: 12px;
+            line-height: 1.35;
+            max-height: 150px;
+            overflow-y: auto;
+            word-break: break-word;
+        }
+        .popup-comentario p {
+            margin: 4px 0;
+        }
+
         .pill-btn {
             display: flex;
             align-items: center;
@@ -367,6 +383,8 @@
         const obrasGroup = L.layerGroup().addTo(map);
         const parcelasGroup = L.layerGroup().addTo(map);
         const basesGroup = L.layerGroup().addTo(map);
+        // Capa BBDD_BARES: creada sin .addTo(map) para que empiece oculta y se active en el control de capas
+        const baresGroup = L.layerGroup();
 
         const satelliteLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { 
             maxZoom: 22, 
@@ -1210,18 +1228,95 @@
             );
         }
 
+        function cargarBaresEnCapa(listBares) {
+            baresGroup.clearLayers();
+            if (!Array.isArray(listBares) || listBares.length === 0) return;
+
+            const pinBarSvg = `<svg width="20" height="27" viewBox="0 0 28 38" xmlns="http://www.w3.org/2000/svg"><path d="M14 0C6.268 0 0 6.268 0 14C0 24.5 14 38 14 38C14 38 28 24.5 28 14C28 6.268 21.732 0 14 0Z" fill="#e67e22" stroke="#ffffff" stroke-width="1.5"/><circle cx="14" cy="14" r="5" fill="#ffffff"/></svg>`;
+
+            for (const bar of listBares) {
+                try {
+                    const nombreBar = obtenerCampo(
+                        bar,
+                        "NOMBRE", "nombre", "NOMBRE_BAR", "nombre_bar", "BAR", "bar", "TITULO", "titulo", "ID", "id"
+                    ) || "Bar";
+                    const ubicacionBar = obtenerCampo(
+                        bar,
+                        "UBICACION", "ubicacion", "ENLACE_MAPS", "enlace_maps", "MAPS", "maps", "URL", "url", "DIRECCION", "direccion"
+                    );
+                    const coordsBar = obtenerCampo(
+                        bar,
+                        "COORDENADAS", "coordenadas", "COORDENADAS_BAR", "coordenadas_bar", "COORDS", "coords", "LAT_LNG", "lat_lng"
+                    );
+                    const comentarioBar = obtenerCampo(
+                        bar,
+                        "COMENTARIOS", "comentarios", "COMENTARIO", "comentario", "NOTAS", "notas", "OBSERVACIONES", "observaciones", "DESCRIPCION", "descripcion"
+                    );
+
+                    let coords = extraerCoordenadas(ubicacionBar, coordsBar);
+                    if (!coords) {
+                        const latDirecta = parseFloat(obtenerCampo(bar, "LAT", "lat", "LATITUD", "latitud").replace(",", "."));
+                        const lngDirecta = parseFloat(obtenerCampo(bar, "LNG", "lng", "LON", "lon", "LONGITUD", "longitud").replace(",", "."));
+                        if (Number.isFinite(latDirecta) && Number.isFinite(lngDirecta) && Math.abs(latDirecta) <= 90 && Math.abs(lngDirecta) <= 180) {
+                            coords = { lat: latDirecta, lng: lngDirecta };
+                        }
+                    }
+                    if (!coords) continue;
+
+                    const barIcon = L.divIcon({
+                        className: 'custom-pin',
+                        html: `<div class="pin-wrapper">${pinBarSvg}<span class="map-label">${escapeHtml(nombreBar)}</span></div>`,
+                        iconSize: [20, 27],
+                        iconAnchor: [10, 27],
+                        popupAnchor: [0, -25]
+                    });
+
+                    const camposExtraHtml = Object.entries(bar)
+                        .filter(([, v]) => v !== undefined && v !== null && String(v).trim() !== "")
+                        .map(([k, v]) => `<p><strong>${escapeHtml(k)}:</strong> ${escapeHtml(v)}</p>`)
+                        .join("");
+
+                    const popupBarHtml = `
+                        <div class="popup-card">
+                            <div class="popup-title" title="${escapeHtml(nombreBar)}">🍺 ${escapeHtml(nombreBar)}</div>
+                            ${ubicacionBar && /^https?:\/\//i.test(ubicacionBar) ? `<a href="${escapeHtml(ubicacionBar)}" target="_blank" rel="noopener noreferrer" class="pill-btn">📍 UBICACIÓN</a>` : ''}
+                            <div class="popup-comentario">
+                                <p><strong>💬 Comentarios:</strong> ${escapeHtml(comentarioBar || "-")}</p>
+                                ${camposExtraHtml}
+                            </div>
+                        </div>
+                    `;
+
+                    const markerBar = L.marker([coords.lat, coords.lng], { icon: barIcon }).bindPopup(popupBarHtml);
+                    baresGroup.addLayer(markerBar);
+                } catch (errBar) {
+                    console.warn("Error al procesar fila de BBDD_BARES:", errBar);
+                }
+            }
+        }
+
         async function cargarDatosSupabase() {
             try {
-                let [resResumen, resDetalle] = await Promise.all([
+                const headersSupa = { "apikey": SUPABASE_KEY, "Authorization": `Bearer ${SUPABASE_KEY}` };
+                let [resResumen, resDetalle, resBares] = await Promise.all([
                     fetch(`${SUPABASE_URL}/rest/v1/resumen_obras?select=*`, { 
                         cache: "no-store",
-                        headers: { "apikey": SUPABASE_KEY, "Authorization": `Bearer ${SUPABASE_KEY}` } 
+                        headers: headersSupa 
                     }),
                     fetch(`${SUPABASE_URL}/rest/v1/detalle_personal_obras?select=*`, { 
                         cache: "no-store",
-                        headers: { "apikey": SUPABASE_KEY, "Authorization": `Bearer ${SUPABASE_KEY}` } 
-                    })
+                        headers: headersSupa 
+                    }),
+                    fetch(`${SUPABASE_URL}/rest/v1/${encodeURIComponent("BBDD_BARES")}?select=*`, {
+                        cache: "no-store",
+                        headers: headersSupa
+                    }).catch(() => null)
                 ]);
+
+                if (resBares && resBares.ok) {
+                    const listBares = await resBares.json();
+                    cargarBaresEnCapa(listBares);
+                }
 
                 if (!resResumen.ok) throw new Error("Error en petición resumen_obras: status " + resResumen.status);
 
@@ -1480,7 +1575,17 @@
             await cargarDatosSupabase();
         })();
 
-        L.control.layers({ "Satélite (Esri)": satelliteLayer }, { "Obras": obrasGroup, "Parcelas Dibujadas": parcelasGroup, "Bases KML": basesGroup, "Mi Ubicación": userLocationGroup }, { collapsed: true }).addTo(map);
+        L.control.layers(
+            { "Satélite (Esri)": satelliteLayer },
+            {
+                "Obras": obrasGroup,
+                "Parcelas Dibujadas": parcelasGroup,
+                "Bases KML": basesGroup,
+                "Bares": baresGroup,
+                "Mi Ubicación": userLocationGroup
+            },
+            { collapsed: true }
+        ).addTo(map);
     </script>
 </body>
 </html>
