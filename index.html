@@ -613,9 +613,7 @@
             const bounds = poligono.getBounds();
             if (!bounds.isValid()) return;
 
-            const d = datosUbicacionesMenu[keyId] || {};
-            const badgeOk = d.parcelaOk ? " · PARCELA_OK: SI" : "";
-            const textoEtiqueta = `${nombreObra}${badgeOk}`;
+            const textoEtiqueta = `${nombreObra}`;
 
             const puntoInferior = [bounds.getSouth(), bounds.getCenter().lng];
             if (etiquetasParcela[keyId]) {
