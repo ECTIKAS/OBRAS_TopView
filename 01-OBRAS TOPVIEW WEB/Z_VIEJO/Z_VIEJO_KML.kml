@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kml xmlns="http://www.opengis.net/kml/2.2" xmlns:gx="http://www.google.com/kml/ext/2.2">
+    <Document id="30835">
+        <Folder id="30836">
+            <Style id="30840">
+                <IconStyle id="30841">
+                    <color>ff0000ff</color>
+                    <colorMode>normal</colorMode>
+                    <scale>0.8</scale>
+                    <heading>0</heading>
+                    <Icon id="30842">
+                        <href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href>
+                    </Icon>
+                </IconStyle>
+            </Style>
+            <Style id="30846">
+                <IconStyle id="30847">
+                    <color>ff0000ff</color>
+                    <colorMode>normal</colorMode>
+                    <scale>0.8</scale>
+                    <heading>0</heading>
+                    <Icon id="30848">
+                        <href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href>
+                    </Icon>
+                </IconStyle>
+            </Style>
+            <Style id="30852">
+                <IconStyle id="30853">
+                    <color>ff0000ff</color>
+                    <colorMode>normal</colorMode>
+                    <scale>0.8</scale>
+                    <heading>0</heading>
+                    <Icon id="30854">
+                        <href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href>
+                    </Icon>
+                </IconStyle>
+            </Style>
+            <name>zbase.bax</name>
+            <Placemark id="30838">
+                <name>1</name>
+                <description>&lt;b&gt;UTM:&lt;/b&gt; X 320937.080 | Y 4042892.171 | Z 155.387&lt;br/&gt;&lt;div style='text-align:center;'&gt;S/F&lt;/div&gt;</description>
+                <TimeStamp id="30839">
+                    <when>2026-12-14T20:29:49.358804</when>
+                </TimeStamp>
+                <styleUrl>#30840</styleUrl>
+                <Point id="30837">
+                    <coordinates>-4.9997254220011484,36.51464338076058,155.386961203057</coordinates>
+                    <altitudeMode>absolute</altitudeMode>
+                </Point>
+            </Placemark>
+            <Placemark id="30844">
+                <name>2</name>
+                <description>&lt;b&gt;UTM:&lt;/b&gt; X 320937.574 | Y 4042891.161 | Z 155.501&lt;br/&gt;&lt;div style='text-align:center;'&gt;S/F&lt;/div&gt;</description>
+                <TimeStamp id="30845">
+                    <when>2026-12-14T20:29:49.358804</when>
+                </TimeStamp>
+                <styleUrl>#30846</styleUrl>
+                <Point id="30843">
+                    <coordinates>-4.999719674716105,36.514634370812594,155.50072515009938</coordinates>
+                    <altitudeMode>absolute</altitudeMode>
+                </Point>
+            </Placemark>
+            <Placemark id="30850">
+                <name>3</name>
+                <description>&lt;b&gt;UTM:&lt;/b&gt; X 320939.525 | Y 4042887.448 | Z 157.436&lt;br/&gt;&lt;div style='text-align:center;'&gt;S/F&lt;/div&gt;</description>
+                <TimeStamp id="30851">
+                    <when>2026-12-14T20:29:49.358804</when>
+                </TimeStamp>
+                <styleUrl>#30852</styleUrl>
+                <Point id="30849">
+                    <coordinates>-4.9996970365418525,36.51460128352279,157.43648485024067</coordinates>
+                    <altitudeMode>absolute</altitudeMode>
+                </Point>
+            </Placemark>
+        </Folder>
+    </Document>
+</kml>
