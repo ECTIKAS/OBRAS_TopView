@@ -16,13 +16,13 @@
             <name>ntrip.bax</name>
             <Placemark id="8">
                 <name>OFICINA</name>
-                <description>&lt;b&gt;UTM:&lt;/b&gt; X 366482.730 | Y 4056287.075 | Z 100.000&lt;br/&gt;&lt;div style='text-align:center;'&gt;S/F&lt;/div&gt;</description>
+                <description>&lt;b&gt;UTM:&lt;/b&gt; X 366482.730 | Y 4056287.075 | Z 0.000&lt;br/&gt;&lt;div style='text-align:center;'&gt;S/F&lt;/div&gt;</description>
                 <TimeStamp id="9">
                     <when>2026-10-18T12:29:52.097971</when>
                 </TimeStamp>
                 <styleUrl>#10</styleUrl>
                 <Point id="7">
-                    <coordinates>-4.493590703587239,36.64280087387531,100.0</coordinates>
+                    <coordinates>-4.493590703587239,36.64280087387531,0.0</coordinates>
                     <altitudeMode>absolute</altitudeMode>
                 </Point>
             </Placemark>
