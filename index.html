@@ -275,6 +275,7 @@
     <button id="btn-mi-ubicacion" class="btn-flotante" onclick="toggleUbicacionUsuario()">🎯 Mi Ubicación</button>
     <div id="map"></div>
 
+    <script src="env.js"></script>
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
     <script>
         const DURACION_PULSACION_PARCELA_MS = 5000;
@@ -335,9 +336,10 @@
             }
         })();
 
-        const SUPABASE_URL = "https://xmqydufrbseyenfixyhv.supabase.co";
-        const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhtcXlkdWZyYnNleWVuZml4eWh2Iiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc5MTc5MjUyOCwiZXhwIjoyMTA3MzY4NTI4fQ.YeRwdOMUqnyoByc8FBDUk689PMKF5HEm8zvjABBqtGo";
-        const GITHUB_BASE_RAW = "https://raw.githubusercontent.com/ECTIKAS/OBRAS_TopView/main/01-OBRAS%20TOPVIEW%20WEB";
+        const _APP_ENV = (typeof window !== "undefined" && window.__TOPVIEW_CONFIG__) || {};
+        const SUPABASE_URL = _APP_ENV.SUPABASE_URL || "";
+        const SUPABASE_KEY = _APP_ENV.SUPABASE_KEY || "";
+        const GITHUB_BASE_RAW = _APP_ENV.GITHUB_BASE_RAW || "https://raw.githubusercontent.com/ECTIKAS/OBRAS_TopView/main/01-OBRAS%20TOPVIEW%20WEB";
 
         const datosUbicacionesMenu = {}, capasParcelas = {}, basesPorObra = {}, etiquetasParcela = {}, estadoBasesVisibles = {}, boundsGlobal = L.latLngBounds();
         let obraSeleccionadaId = null;
