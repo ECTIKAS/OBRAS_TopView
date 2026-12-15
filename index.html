@@ -275,7 +275,13 @@
     <button id="btn-mi-ubicacion" class="btn-flotante" onclick="toggleUbicacionUsuario()">🎯 Mi Ubicación</button>
     <div id="map"></div>
 
-    <script src="env.js"></script>
+    <script>
+window.__TOPVIEW_CONFIG__ = {
+  SUPABASE_URL: "https://xmqydufrbseyenfixyhv.supabase.co",
+  SUPABASE_KEY: "sb_publishable__H-o4tH5F21WrMMepUEASA_gHz_WVxs",
+  GITHUB_BASE_RAW: "https://raw.githubusercontent.com/ECTIKAS/OBRAS_TopView/main/01-OBRAS%20TOPVIEW%20WEB"
+};
+</script>
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
     <script>
         const DURACION_PULSACION_PARCELA_MS = 5000;
