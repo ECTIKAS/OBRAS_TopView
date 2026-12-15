@@ -1,0 +1,251 @@
+body, html, #map { margin: 0; padding: 0; height: 100%; width: 100%; font-family: Arial, sans-serif; background: #1a1a2e; touch-action: none; }
+
+.leaflet-control-attribution,
+.leaflet-control-container .leaflet-control-attribution,
+.leaflet-bottom .leaflet-control-attribution,
+.leaflet-bottom.leaflet-right .leaflet-control-attribution {
+    display: none !important;
+    visibility: hidden !important;
+    opacity: 0 !important;
+    height: 0 !important;
+    width: 0 !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    border: none !important;
+    pointer-events: none !important;
+}
+
+.leaflet-top.leaflet-right .leaflet-control-layers {
+    position: relative;
+    border-radius: 8px !important;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3) !important;
+}
+.leaflet-top.leaflet-right .leaflet-control-layers-toggle {
+    width: 38px !important;
+    height: 38px !important;
+    background-size: 22px 22px !important;
+    border-radius: 8px !important;
+}
+.leaflet-top.leaflet-right .leaflet-control-layers-expanded {
+    position: absolute;
+    top: calc(100% + 8px);
+    right: 0;
+    margin-top: 0 !important;
+    min-width: 195px;
+    max-width: calc(100vw - 24px);
+    max-height: calc(100vh - 95px);
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    background: #ffffff !important;
+    color: #1a1a2e !important;
+    border: 1px solid #c8ced8 !important;
+    border-radius: 10px !important;
+    padding: 10px 12px !important;
+    box-shadow: 0 8px 22px rgba(0, 0, 0, 0.38) !important;
+    z-index: 1001;
+    font-size: 13px;
+    line-height: 1.45;
+}
+.leaflet-top.leaflet-right .leaflet-control-layers-expanded label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 2px;
+    cursor: pointer;
+    color: #1a1a2e;
+    font-weight: 600;
+}
+.leaflet-top.leaflet-right .leaflet-control-layers-separator {
+    border-top-color: #e2e6ec !important;
+    margin: 6px 0 !important;
+}
+
+.leaflet-popup-content-wrapper {
+    background: rgba(30, 30, 35, 0.85) !important;
+    border: 1px solid rgba(255, 255, 255, 0.3) !important;
+    border-radius: 18px !important;
+    padding: 4px !important;
+    box-shadow: 0 8px 20px rgba(0,0,0,0.5) !important;
+}
+.leaflet-popup-content {
+    margin: 12px 14px !important;
+    line-height: 1.4 !important;
+}
+.leaflet-popup-tip {
+    background: rgba(30, 30, 35, 0.85) !important;
+}
+
+.popup-card { display: flex; flex-direction: column; gap: 8px; width: 220px; }
+
+.popup-title {
+    font-size: 15px;
+    font-weight: bold;
+    color: #ffffff;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 4px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.popup-comentario {
+    background: rgba(20, 20, 25, 0.9);
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    border-radius: 10px;
+    padding: 8px 10px;
+    color: #ffffff;
+    font-size: 12px;
+    line-height: 1.35;
+    max-height: 160px;
+    overflow-y: auto;
+    word-break: break-word;
+}
+.popup-comentario p {
+    margin: 4px 0;
+}
+
+.pill-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+    padding: 10px 14px;
+    border-radius: 30px;
+    border: 1.5px solid #ffffff;
+    background-color: #000000;
+    color: #ffffff;
+    font-weight: bold;
+    font-size: 14px;
+    cursor: pointer;
+    text-decoration: none;
+    box-sizing: border-box;
+}
+.pill-btn:active { opacity: 0.8; }
+
+.base-map-label {
+    background: rgba(0, 0, 0, 0.8) !important;
+    border: 1px solid rgba(255, 255, 255, 0.6) !important;
+    color: #ffffff !important;
+    font-size: 10px !important;
+    font-weight: bold;
+    padding: 2px 5px !important;
+    border-radius: 4px !important;
+    white-space: nowrap;
+}
+
+.gps-edge-label-wrapper {
+    background: transparent !important;
+    border: none !important;
+}
+#map.ocultar-etiquetas-circulos .gps-edge-label-wrapper {
+    display: none !important;
+}
+.gps-edge-label {
+    position: relative;
+    transform: translate(-50%, -50%);
+    background: rgba(15, 18, 28, 0.9);
+    color: #ffffff;
+    border: 1px solid rgba(255, 255, 255, 0.85);
+    border-radius: 10px;
+    padding: 2px 7px;
+    font-size: 11px;
+    font-weight: bold;
+    white-space: nowrap;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.55);
+    cursor: pointer;
+    pointer-events: auto;
+    text-align: center;
+    line-height: 1.2;
+}
+.gps-edge-sub {
+    display: block;
+    font-size: 9px;
+    font-weight: normal;
+    opacity: 0.88;
+}
+
+.parcela-bottom-label {
+    background: rgba(20, 20, 25, 0.88) !important;
+    border: 1px solid #00ff00 !important;
+    color: #ffffff !important;
+    font-size: 12px !important;
+    font-weight: bold;
+    padding: 4px 8px !important;
+    border-radius: 6px !important;
+    text-align: center;
+    white-space: nowrap;
+    transform: translateX(-50%);
+    pointer-events: none;
+}
+#map.ocultar-etiqueta-parcela .parcela-bottom-label {
+    display: none !important;
+}
+
+.btn-toggle-detalles { display: block; width: 100%; padding: 8px; margin-top: 4px; background-color: rgba(43, 87, 151, 0.95); color: white; border: 1px solid #ffffff; border-radius: 6px; font-weight: bold; font-size: 12px; cursor: pointer; text-align: center; }
+.detalles-completos { display: none; margin-top: 8px; padding: 8px; border-top: 1px dashed rgba(255,255,255,0.4); background: rgba(20, 20, 25, 0.9); color: #ffffff; border-radius: 6px; font-size: 12px; max-height: 200px; overflow-y: auto; }
+.detalles-completos.show { display: block; }
+.detalles-completos p { margin: 4px 0; word-break: break-word; }
+
+.custom-pin {
+    background: transparent;
+    border: none;
+}
+.pin-wrapper {
+    position: relative;
+    width: 20px;
+    height: 27px;
+}
+.map-label {
+    position: absolute;
+    left: 22px;
+    top: 2px;
+    white-space: nowrap;
+    font-size: 12px;
+    font-weight: bold;
+    color: #ffffff;
+    text-shadow: 0 1px 2px #000, 0 0 3px #000;
+    pointer-events: auto;
+}
+#map.ocultar-etiquetas .map-label {
+    display: none !important;
+}
+
+#custom-dropdown-container { position: absolute; top: 10px; left: 60px; z-index: 1500; font-size: 14px; }
+.dropdown-header { background: rgba(255, 255, 255, 0.95); padding: 10px 14px; border-radius: 8px; box-shadow: 0 2px 6px rgba(0,0,0,0.3); font-weight: bold; color: #1a1a2e; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 12px; border: 1px solid #b0b0b0; white-space: nowrap; font-size: 14px; }
+.dropdown-list { display: none; position: absolute; top: 100%; left: 0; min-width: 100%; width: max-content; max-height: calc(100vh - 80px); overflow-y: auto; list-style: none; padding: 2px 0; margin: 4px 0 0 0; background: white; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.35); border: 1px solid #ccc; -webkit-overflow-scrolling: touch; z-index: 1501; }
+.dropdown-list.show { display: block; }
+.dropdown-item { padding: 7px 14px; cursor: pointer; border-bottom: 1px solid #f0f0f0; color: #1a1a2e; font-weight: 600; font-size: 12.5px; line-height: 1.25; white-space: nowrap; transition: background-color 0.15s ease, color 0.15s ease; }
+.dropdown-item:last-child { border-bottom: none; }
+.dropdown-item:active { background-color: #f2f5f9; }
+.dropdown-item.selected { background-color: #dbeafe; color: #0f294a; font-weight: 700; box-shadow: inset 3px 0 0 #2b5797; }
+
+.btn-flotante { position: absolute; z-index: 1000; background: white; color: #1a1a2e; border: 2px solid rgba(0,0,0,0.2); padding: 10px 16px; border-radius: 8px; font-weight: bold; font-size: 14px; cursor: pointer; box-shadow: 0 2px 6px rgba(0,0,0,0.3); white-space: nowrap; }
+.btn-flotante.activo { background: #1a1a2e; color: #ffffff; border-color: #ffffff; }
+#btn-zoom-todo { bottom: 20px; right: 15px; }
+#btn-mi-ubicacion { bottom: 70px; right: 15px; }
+
+#pull-refresh-indicator {
+    position: fixed;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 2500;
+    background: rgba(20, 24, 38, 0.95);
+    color: #ffffff;
+    border: 1px solid rgba(255, 255, 255, 0.45);
+    border-radius: 24px;
+    padding: 9px 16px;
+    font-size: 13px;
+    font-weight: bold;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+    pointer-events: none;
+    white-space: nowrap;
+    top: -56px;
+    transition: transform 0.15s ease, top 0.15s ease, opacity 0.15s ease;
+    opacity: 0;
+}
+#pull-refresh-indicator.visible {
+    opacity: 1;
+}
