@@ -118,6 +118,21 @@
             margin: 4px 0;
         }
 
+        .bar-notas-linea {
+            cursor: pointer;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+            border-radius: 6px;
+            padding: 2px 4px;
+            margin: 2px -4px !important;
+            transition: background-color 0.2s ease;
+        }
+        .bar-notas-linea.manteniendo {
+            background-color: rgba(230, 126, 34, 0.35);
+        }
+
+
         .pill-btn {
             display: flex;
             align-items: center;
@@ -200,6 +215,98 @@
         .detalles-completos { display: none; margin-top: 8px; padding: 8px; border-top: 1px dashed rgba(255,255,255,0.4); background: rgba(20, 20, 25, 0.9); color: #ffffff; border-radius: 6px; font-size: 12px; max-height: 200px; overflow-y: auto; }
         .detalles-completos.show { display: block; }
         .detalles-completos p { margin: 4px 0; word-break: break-word; }
+
+        .modal-bar-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(10, 12, 20, 0.78);
+            z-index: 3000;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+        }
+        .modal-bar-card {
+            width: 100%;
+            max-width: 360px;
+            background: #1b1e2b;
+            color: #ffffff;
+            border: 1px solid rgba(255, 255, 255, 0.32);
+            border-radius: 16px;
+            padding: 16px;
+            box-shadow: 0 12px 30px rgba(0, 0, 0, 0.65);
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            box-sizing: border-box;
+        }
+        .modal-bar-title {
+            font-size: 16px;
+            font-weight: bold;
+            margin: 0 0 4px 0;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .modal-bar-field {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            font-size: 12px;
+            font-weight: bold;
+        }
+        .modal-bar-input,
+        .modal-bar-textarea {
+            width: 100%;
+            box-sizing: border-box;
+            background: rgba(12, 14, 22, 0.92);
+            color: #ffffff;
+            border: 1px solid rgba(255, 255, 255, 0.35);
+            border-radius: 8px;
+            padding: 8px 10px;
+            font-size: 13px;
+            font-family: Arial, sans-serif;
+        }
+        .modal-bar-textarea {
+            min-height: 68px;
+            resize: vertical;
+        }
+        .modal-bar-ubicacion {
+            font-size: 11px;
+            color: #cbd5e1;
+            background: rgba(255, 255, 255, 0.06);
+            border-radius: 8px;
+            padding: 6px 8px;
+            word-break: break-all;
+        }
+        .modal-bar-actions {
+            display: flex;
+            gap: 8px;
+            margin-top: 4px;
+        }
+        .modal-bar-btn {
+            flex: 1;
+            padding: 10px 12px;
+            border-radius: 24px;
+            border: 1.5px solid #ffffff;
+            font-weight: bold;
+            font-size: 13px;
+            cursor: pointer;
+        }
+        .modal-bar-btn.guardar {
+            background: #2b5797;
+            color: #ffffff;
+        }
+        .modal-bar-btn.cancelar {
+            background: #000000;
+            color: #ffffff;
+        }
+        .modal-bar-msg {
+            font-size: 12px;
+            color: #fca5a5;
+            min-height: 16px;
+        }
+
 
         .custom-pin {
             background: transparent;
@@ -321,6 +428,15 @@ window.__TOPVIEW_CONFIG__ = {
                 display: "standalone",
                 background_color: "#1a1a2e",
                 theme_color: "#1a1a2e",
+                share_target: {
+                    action: ".",
+                    method: "GET",
+                    params: {
+                        title: "title",
+                        text: "text",
+                        url: "url"
+                    }
+                },
                 icons: [
                     {
                         src: iconoUrl,
@@ -1273,6 +1389,297 @@ window.__TOPVIEW_CONFIG__ = {
         }
 
         
+        
+        let enlaceCompartidoPendiente = null;
+        let marcadorCompartido = null;
+
+        function resolverEnlaceCompartidoTexto(textoCompartido) {
+            if (!textoCompartido || typeof textoCompartido !== 'string') return null;
+
+            // Extraer URL si viene acompañada de texto (muy habitual al compartir desde Google Maps en Android)
+            const urls = textoCompartido.match(/https?:\/\/[^\s]+/gi) || [];
+            for (const u of urls) {
+                const limpioUrl = u.replace(/[),.;]+$/, '');
+                const coordsDirectas = extraerLatLngDeTexto(limpioUrl);
+                if (coordsDirectas) {
+                    return {
+                        lat: coordsDirectas.lat,
+                        lng: coordsDirectas.lng,
+                        url: limpioUrl,
+                        texto: textoCompartido
+                    };
+                }
+            }
+
+            const coordsTexto = extraerLatLngDeTexto(textoCompartido);
+            if (coordsTexto) {
+                return {
+                    lat: coordsTexto.lat,
+                    lng: coordsTexto.lng,
+                    url: urls[0] ? urls[0].replace(/[),.;]+$/, '') : '',
+                    texto: textoCompartido
+                };
+            }
+
+            if (urls.length > 0) {
+                return {
+                    lat: null,
+                    lng: null,
+                    url: urls[0].replace(/[),.;]+$/, ''),
+                    texto: textoCompartido
+                };
+            }
+
+            return null;
+        }
+
+        async function calcularSiguienteIdBares(headersSupa) {
+            let maxId = 0;
+            try {
+                const res = await fetch(`${SUPABASE_URL}/rest/v1/${encodeURIComponent("BBDD_BARES")}?select=*`, {
+                    cache: "no-store",
+                    headers: headersSupa
+                });
+                if (res.ok) {
+                    const filas = await res.json();
+                    if (Array.isArray(filas)) {
+                        for (const fila of filas) {
+                            const rawId = obtenerCampo(fila, "ID", "id");
+                            const num = parseInt(String(rawId).replace(/[^0-9-]/g, ""), 10);
+                            if (Number.isFinite(num) && num > maxId) {
+                                maxId = num;
+                            }
+                        }
+                    }
+                }
+            } catch (e) {
+                console.warn("No se pudo consultar IDs previos de BBDD_BARES:", e);
+            }
+            return maxId + 1;
+        }
+
+        async function insertarBarEnSupabase(filaBar) {
+            const headersSupa = {
+                "apikey": SUPABASE_KEY,
+                "Authorization": `Bearer ${SUPABASE_KEY}`,
+                "Content-Type": "application/json",
+                "Prefer": "return=representation"
+            };
+            const nuevoId = await calcularSiguienteIdBares(headersSupa);
+            const payload = {
+                "ID": nuevoId,
+                "NOMBRE DE BAR": filaBar.nombreBar,
+                "ZONA": filaBar.zona,
+                "NOTAS": filaBar.notas,
+                "UBICACIÓN": filaBar.ubicacion
+            };
+
+            const res = await fetch(`${SUPABASE_URL}/rest/v1/${encodeURIComponent("BBDD_BARES")}`, {
+                method: "POST",
+                headers: headersSupa,
+                body: JSON.stringify(payload)
+            });
+
+            if (!res.ok) {
+                const errText = await res.text();
+                throw new Error(`HTTP ${res.status}: ${errText}`);
+            }
+
+            const insertado = await res.json();
+            return Array.isArray(insertado) && insertado[0] ? insertado[0] : payload;
+        }
+
+        function mostrarUbicacionCompartidaEnMapa(datosCompartidos) {
+            if (!datosCompartidos) return;
+
+            const enlaceMaps = datosCompartidos.url || datosCompartidos.texto || "";
+            if (!Number.isFinite(datosCompartidos.lat) || !Number.isFinite(datosCompartidos.lng)) {
+                if (enlaceMaps) {
+                    alert("Se recibió un enlace sin coordenadas visibles (" + enlaceMaps + "). Ábrelo en Google Maps o comparte el enlace completo con coordenadas.");
+                }
+                return;
+            }
+
+            const { lat, lng } = datosCompartidos;
+            limpiarSeleccionAnterior();
+            obraSeleccionadaId = null;
+            marcarObraSeleccionadaEnDropdown(null);
+            document.getElementById('dropdown-title').innerText = '🍺 Nuevo Bar';
+
+            if (marcadorCompartido) {
+                userLocationGroup.removeLayer(marcadorCompartido);
+                marcadorCompartido = null;
+            }
+
+            const pinBarSvg = `<svg width="22" height="30" viewBox="0 0 28 38" xmlns="http://www.w3.org/2000/svg"><path d="M14 0C6.268 0 0 6.268 0 14C0 24.5 14 38 14 38C14 38 28 24.5 28 14C28 6.268 21.732 0 14 0Z" fill="#e67e22" stroke="#ffffff" stroke-width="1.5"/><circle cx="14" cy="14" r="5" fill="#ffffff"/></svg>`;
+            const iconoBar = L.divIcon({
+                className: 'custom-pin',
+                html: `<div class="pin-wrapper">${pinBarSvg}<span class="map-label">Nuevo Bar</span></div>`,
+                iconSize: [22, 30],
+                iconAnchor: [11, 30],
+                popupAnchor: [0, -28]
+            });
+
+            marcadorCompartido = L.marker([lat, lng], { icon: iconoBar });
+            userLocationGroup.addLayer(marcadorCompartido);
+
+            map.stop();
+            map.flyTo([lat, lng], 18.5, {
+                duration: 1.4,
+                easeLinearity: 0.2
+            });
+
+            const existente = document.getElementById('modal-nuevo-bar-overlay');
+            if (existente) existente.remove();
+
+            const overlay = document.createElement('div');
+            overlay.id = 'modal-nuevo-bar-overlay';
+            overlay.className = 'modal-bar-overlay';
+            overlay.innerHTML = `
+                <div class="modal-bar-card" role="dialog" aria-modal="true" aria-labelledby="modal-bar-titulo">
+                    <div id="modal-bar-titulo" class="modal-bar-title">🍺 Añadir Bar a BBDD_BARES</div>
+                    <div class="modal-bar-ubicacion"><strong>UBICACIÓN:</strong> ${escapeHtml(enlaceMaps)}</div>
+                    <label class="modal-bar-field">
+                        NOMBRE DE BAR
+                        <input id="input-nombre-bar" class="modal-bar-input" type="text" placeholder="Nombre del bar" autocomplete="off" />
+                    </label>
+                    <label class="modal-bar-field">
+                        ZONA/POBLACION
+                        <input id="input-zona-bar" class="modal-bar-input" type="text" placeholder="Zona o población" autocomplete="off" />
+                    </label>
+                    <label class="modal-bar-field">
+                        ANOTACIONES
+                        <textarea id="input-notas-bar" class="modal-bar-textarea" placeholder="Notas o comentarios"></textarea>
+                    </label>
+                    <div id="modal-bar-msg" class="modal-bar-msg"></div>
+                    <div class="modal-bar-actions">
+                        <button id="btn-cancelar-bar" type="button" class="modal-bar-btn cancelar">Cancelar</button>
+                        <button id="btn-guardar-bar" type="button" class="modal-bar-btn guardar">Guardar Bar</button>
+                    </div>
+                </div>
+            `;
+
+            document.body.appendChild(overlay);
+
+            const inputNombre = overlay.querySelector('#input-nombre-bar');
+            const inputZona = overlay.querySelector('#input-zona-bar');
+            const inputNotas = overlay.querySelector('#input-notas-bar');
+            const msgEl = overlay.querySelector('#modal-bar-msg');
+            const btnCancelar = overlay.querySelector('#btn-cancelar-bar');
+            const btnGuardar = overlay.querySelector('#btn-guardar-bar');
+
+            setTimeout(() => inputNombre && inputNombre.focus(), 60);
+
+            const cerrarModal = () => {
+                overlay.remove();
+            };
+
+            btnCancelar.onclick = cerrarModal;
+
+            btnGuardar.onclick = async () => {
+                const nombreBar = (inputNombre.value || "").trim();
+                const zona = (inputZona.value || "").trim();
+                const notas = (inputNotas.value || "").trim();
+
+                if (!nombreBar) {
+                    msgEl.textContent = "Introduce el NOMBRE DE BAR.";
+                    inputNombre.focus();
+                    return;
+                }
+
+                btnGuardar.disabled = true;
+                btnGuardar.textContent = "Guardando...";
+                msgEl.textContent = "";
+
+                try {
+                    const creado = await insertarBarEnSupabase({
+                        nombreBar,
+                        zona,
+                        notas,
+                        ubicacion: enlaceMaps
+                    });
+
+                    const barItem = {
+                        id: obtenerCampo(creado, "ID", "id"),
+                        nombre: nombreBar,
+                        ubicacion: enlaceMaps,
+                        zona,
+                        notas,
+                        lat,
+                        lng
+                    };
+                    baresItems.push(barItem);
+
+                    if (!map.hasLayer(baresGroup)) {
+                        map.addLayer(baresGroup);
+                    }
+
+                    const pinBarNaranjaSvg = `<svg width="20" height="27" viewBox="0 0 28 38" xmlns="http://www.w3.org/2000/svg"><path d="M14 0C6.268 0 0 6.268 0 14C0 24.5 14 38 14 38C14 38 28 24.5 28 14C28 6.268 21.732 0 14 0Z" fill="#e67e22" stroke="#ffffff" stroke-width="1.5"/><circle cx="14" cy="14" r="5" fill="#ffffff"/></svg>`;
+                    const barIcon = L.divIcon({
+                        className: 'custom-pin',
+                        html: `<div class="pin-wrapper">${pinBarNaranjaSvg}<span class="map-label">${escapeHtml(nombreBar)}</span></div>`,
+                        iconSize: [20, 27],
+                        iconAnchor: [10, 27],
+                        popupAnchor: [0, -25]
+                    });
+                    const popupBarHtml = `
+                        <div class="popup-card">
+                            <div class="popup-title" title="${escapeHtml(nombreBar)}">🍺 ${escapeHtml(nombreBar)}</div>
+                            ${/^https?:\/\//i.test(enlaceMaps) ? `<a href="${escapeHtml(enlaceMaps)}" target="_blank" rel="noopener noreferrer" class="pill-btn">📍 UBICACIÓN</a>` : ''}
+                            <div class="popup-comentario">
+                                <p><strong>ZONA:</strong> ${escapeHtml(zona || "-")}</p>
+                                <p><strong>NOTAS:</strong> ${escapeHtml(notas || "-")}</p>
+                            </div>
+                        </div>
+                    `;
+                    barItem.keyBar = `bar_${barItem.id || baresItems.length}_${Math.random().toString(36).substring(7)}`.replace(/[^a-zA-Z0-9_-]/g, "_");
+                    const markerBar = L.marker([lat, lng], { icon: barIcon }).bindPopup(construirPopupBarHtml(barItem));
+                    markerBar.on('popupopen', (e) => {
+                        const popupNode = e.popup && e.popup.getElement ? e.popup.getElement() : null;
+                        vincularPulsacionLargaNotasBar(popupNode, barItem);
+                    });
+                    baresGroup.addLayer(markerBar);
+                    barItem.marker = markerBar;
+
+                    if (marcadorCompartido) {
+                        userLocationGroup.removeLayer(marcadorCompartido);
+                        marcadorCompartido = null;
+                    }
+
+                    cerrarModal();
+                    markerBar.openPopup();
+                } catch (err) {
+                    console.error("Error guardando bar en BBDD_BARES:", err);
+                    msgEl.textContent = "Error al guardar en Supabase: " + (err.message || err);
+                    btnGuardar.disabled = false;
+                    btnGuardar.textContent = "Guardar Bar";
+                }
+            };
+        }
+
+        function procesarComparticionEntrante() {
+            try {
+                const params = new URLSearchParams(window.location.search || "");
+                const candidatos = [
+                    params.get("url"),
+                    params.get("text"),
+                    params.get("title"),
+                    params.get("q"),
+                    params.get("link")
+                ].filter(v => typeof v === "string" && v.trim() !== "");
+
+                if (candidatos.length === 0) return;
+
+                const combinado = candidatos.join(" ");
+                const resuelto = resolverEnlaceCompartidoTexto(combinado);
+                if (resuelto) {
+                    enlaceCompartidoPendiente = resuelto;
+                }
+            } catch (err) {
+                console.warn("Error al leer parámetros de enlace compartido:", err);
+            }
+        }
+
         function mostrarBaresCercanos(keyId) {
             const info = datosUbicacionesMenu[keyId];
             if (!info) return;
@@ -1332,6 +1739,202 @@ window.__TOPVIEW_CONFIG__ = {
             }
         }
 
+        
+        const DURACION_PULSACION_NOTAS_BAR_MS = 3000;
+
+        function construirPopupBarHtml(barItem) {
+            const nombreBar = barItem.nombre || "Bar";
+            const ubicacionBar = barItem.ubicacion || "";
+            const zonaBar = barItem.zona || "";
+            const notasBar = barItem.notas || "";
+            const keyBar = barItem.keyBar || "";
+            return `
+                <div class="popup-card">
+                    <div class="popup-title" title="${escapeHtml(nombreBar)}">🍺 ${escapeHtml(nombreBar)}</div>
+                    ${/^https?:\/\//i.test(ubicacionBar) ? `<a href="${escapeHtml(ubicacionBar)}" target="_blank" rel="noopener noreferrer" class="pill-btn">📍 UBICACIÓN</a>` : ''}
+                    <div class="popup-comentario">
+                        <p><strong>ZONA:</strong> ${escapeHtml(zonaBar || "-")}</p>
+                        <p class="bar-notas-linea" data-bar-key="${escapeHtml(keyBar)}" title="Mantén pulsado 3 segundos para editar"><strong>NOTAS:</strong> <span class="bar-notas-texto">${escapeHtml(notasBar || "-")}</span></p>
+                    </div>
+                </div>
+            `;
+        }
+
+        async function actualizarNotasBarEnSupabase(barItem, nuevasNotas) {
+            const headersSupa = {
+                "apikey": SUPABASE_KEY,
+                "Authorization": `Bearer ${SUPABASE_KEY}`,
+                "Content-Type": "application/json",
+                "Prefer": "return=representation"
+            };
+
+            const intentarPatch = async (filtroQuery) => {
+                const url = `${SUPABASE_URL}/rest/v1/${encodeURIComponent("BBDD_BARES")}?${filtroQuery}`;
+                const res = await fetch(url, {
+                    method: "PATCH",
+                    headers: headersSupa,
+                    body: JSON.stringify({ "NOTAS": nuevasNotas })
+                });
+                if (!res.ok) {
+                    const errText = await res.text();
+                    throw new Error(`HTTP ${res.status}: ${errText}`);
+                }
+                const data = await res.json();
+                return Array.isArray(data) && data.length > 0;
+            };
+
+            if (barItem.id !== undefined && barItem.id !== null && String(barItem.id).trim() !== "") {
+                const okId = await intentarPatch(`ID=eq.${encodeURIComponent(String(barItem.id).trim())}`).catch(() => false);
+                if (okId) return;
+                const okIdMin = await intentarPatch(`id=eq.${encodeURIComponent(String(barItem.id).trim())}`).catch(() => false);
+                if (okIdMin) return;
+            }
+
+            if (barItem.nombre) {
+                const okNombre = await intentarPatch(`${encodeURIComponent("NOMBRE DE BAR")}=eq.${encodeURIComponent(barItem.nombre)}`).catch(() => false);
+                if (okNombre) return;
+            }
+
+            if (barItem.ubicacion) {
+                const okUbi = await intentarPatch(`${encodeURIComponent("UBICACIÓN")}=eq.${encodeURIComponent(barItem.ubicacion)}`).catch(() => false);
+                if (okUbi) return;
+            }
+
+            throw new Error("No se encontró la fila correspondiente en BBDD_BARES para actualizar NOTAS");
+        }
+
+        function abrirModalEditarNotasBar(barItem) {
+            if (!barItem) return;
+            const existente = document.getElementById('modal-editar-notas-bar-overlay');
+            if (existente) existente.remove();
+
+            const overlay = document.createElement('div');
+            overlay.id = 'modal-editar-notas-bar-overlay';
+            overlay.className = 'modal-bar-overlay';
+            overlay.innerHTML = `
+                <div class="modal-bar-card" role="dialog" aria-modal="true" aria-labelledby="modal-editar-notas-titulo">
+                    <div id="modal-editar-notas-titulo" class="modal-bar-title">✏️ Editar NOTAS · ${escapeHtml(barItem.nombre || "Bar")}</div>
+                    <label class="modal-bar-field">
+                        NOTAS
+                        <textarea id="input-editar-notas-bar" class="modal-bar-textarea" placeholder="Escribe las notas del bar...">${escapeHtml(barItem.notas || "")}</textarea>
+                    </label>
+                    <div id="modal-editar-notas-msg" class="modal-bar-msg"></div>
+                    <div class="modal-bar-actions">
+                        <button id="btn-cancelar-editar-notas" type="button" class="modal-bar-btn cancelar">Cancelar</button>
+                        <button id="btn-guardar-editar-notas" type="button" class="modal-bar-btn guardar">Guardar</button>
+                    </div>
+                </div>
+            `;
+
+            document.body.appendChild(overlay);
+
+            const textarea = overlay.querySelector('#input-editar-notas-bar');
+            const msgEl = overlay.querySelector('#modal-editar-notas-msg');
+            const btnCancelar = overlay.querySelector('#btn-cancelar-editar-notas');
+            const btnGuardar = overlay.querySelector('#btn-guardar-editar-notas');
+
+            setTimeout(() => {
+                if (textarea) {
+                    textarea.focus();
+                    textarea.setSelectionRange(textarea.value.length, textarea.value.length);
+                }
+            }, 60);
+
+            const cerrar = () => overlay.remove();
+            btnCancelar.onclick = cerrar;
+
+            btnGuardar.onclick = async () => {
+                const nuevasNotas = (textarea.value || "").trim();
+                btnGuardar.disabled = true;
+                btnGuardar.textContent = "Guardando...";
+                msgEl.textContent = "";
+
+                try {
+                    await actualizarNotasBarEnSupabase(barItem, nuevasNotas);
+                    barItem.notas = nuevasNotas;
+
+                    const nuevoHtml = construirPopupBarHtml(barItem);
+                    if (barItem.marker) {
+                        barItem.marker.setPopupContent(nuevoHtml);
+                        barItem.marker.openPopup();
+                    }
+
+                    cerrar();
+                } catch (err) {
+                    console.error("Error actualizando NOTAS en BBDD_BARES:", err);
+                    msgEl.textContent = "Error al guardar en Supabase: " + (err.message || err);
+                    btnGuardar.disabled = false;
+                    btnGuardar.textContent = "Guardar";
+                }
+            };
+        }
+
+        function vincularPulsacionLargaNotasBar(popupNode, barItem) {
+            if (!popupNode || !barItem) return;
+            const lineaNotas = popupNode.querySelector('.bar-notas-linea');
+            if (!lineaNotas) return;
+
+            let timer = null;
+            let startPos = null;
+
+            const limpiarTimer = () => {
+                if (timer) {
+                    clearTimeout(timer);
+                    timer = null;
+                }
+                startPos = null;
+                lineaNotas.classList.remove('manteniendo');
+            };
+
+            const iniciarTimer = (clientX, clientY) => {
+                limpiarTimer();
+                startPos = { x: clientX, y: clientY };
+                lineaNotas.classList.add('manteniendo');
+                timer = setTimeout(() => {
+                    const itemActual = barItem;
+                    limpiarTimer();
+                    abrirModalEditarNotasBar(itemActual);
+                }, DURACION_PULSACION_NOTAS_BAR_MS);
+            };
+
+            lineaNotas.addEventListener('mousedown', (e) => {
+                if (typeof e.button === 'number' && e.button !== 0) return;
+                e.stopPropagation();
+                iniciarTimer(e.clientX, e.clientY);
+            });
+
+            lineaNotas.addEventListener('mousemove', (e) => {
+                if (!timer || !startPos) return;
+                if (Math.hypot(e.clientX - startPos.x, e.clientY - startPos.y) > TOLERANCIA_MOVIMIENTO_HOLD_PX) {
+                    limpiarTimer();
+                }
+            });
+
+            lineaNotas.addEventListener('mouseup', limpiarTimer);
+            lineaNotas.addEventListener('mouseleave', limpiarTimer);
+
+            lineaNotas.addEventListener('touchstart', (e) => {
+                if (!e.touches || e.touches.length !== 1) {
+                    limpiarTimer();
+                    return;
+                }
+                e.stopPropagation();
+                const t = e.touches[0];
+                iniciarTimer(t.clientX, t.clientY);
+            }, { passive: true });
+
+            lineaNotas.addEventListener('touchmove', (e) => {
+                if (!timer || !startPos || !e.touches || e.touches.length !== 1) return;
+                const t = e.touches[0];
+                if (Math.hypot(t.clientX - startPos.x, t.clientY - startPos.y) > TOLERANCIA_MOVIMIENTO_HOLD_PX) {
+                    limpiarTimer();
+                }
+            }, { passive: true });
+
+            lineaNotas.addEventListener('touchend', limpiarTimer, { passive: true });
+            lineaNotas.addEventListener('touchcancel', limpiarTimer, { passive: true });
+        }
+
         function cargarBaresEnCapa(listBares) {
             baresGroup.clearLayers();
             baresItems = [];
@@ -1366,28 +1969,29 @@ window.__TOPVIEW_CONFIG__ = {
                         popupAnchor: [0, -25]
                     });
 
-                    const popupBarHtml = `
-                        <div class="popup-card">
-                            <div class="popup-title" title="${escapeHtml(nombreBar)}">🍺 ${escapeHtml(nombreBar)}</div>
-                            ${/^https?:\/\//i.test(ubicacionBar) ? `<a href="${escapeHtml(ubicacionBar)}" target="_blank" rel="noopener noreferrer" class="pill-btn">📍 UBICACIÓN</a>` : ''}
-                            <div class="popup-comentario">
-                                <p><strong>ZONA:</strong> ${escapeHtml(zonaBar || "-")}</p>
-                                <p><strong>NOTAS:</strong> ${escapeHtml(notasBar || "-")}</p>
-                            </div>
-                        </div>
-                    `;
-
-                    const markerBar = L.marker([coords.lat, coords.lng], { icon: barIcon }).bindPopup(popupBarHtml);
-                    baresGroup.addLayer(markerBar);
-                    baresItems.push({
+                    const idBar = obtenerCampo(bar, "ID", "id");
+                    const keyBar = `bar_${idBar || baresItems.length}_${Math.random().toString(36).substring(7)}`.replace(/[^a-zA-Z0-9_-]/g, "_");
+                    const barItem = {
+                        id: idBar,
+                        keyBar,
                         nombre: nombreBar,
                         ubicacion: ubicacionBar,
                         zona: zonaBar,
                         notas: notasBar,
                         lat: coords.lat,
                         lng: coords.lng,
-                        marker: markerBar
+                        marker: null
+                    };
+
+                    const popupBarHtml = construirPopupBarHtml(barItem);
+                    const markerBar = L.marker([coords.lat, coords.lng], { icon: barIcon }).bindPopup(popupBarHtml);
+                    markerBar.on('popupopen', (e) => {
+                        const popupNode = e.popup && e.popup.getElement ? e.popup.getElement() : null;
+                        vincularPulsacionLargaNotasBar(popupNode, barItem);
                     });
+                    barItem.marker = markerBar;
+                    baresGroup.addLayer(markerBar);
+                    baresItems.push(barItem);
                 } catch (errBar) {
                     console.warn("Error al procesar fila de BBDD_BARES:", errBar);
                 }
@@ -1681,8 +2285,14 @@ window.__TOPVIEW_CONFIG__ = {
         })();
 
         (async function iniciarApp() {
+            procesarComparticionEntrante();
             await limpiarCacheAlIniciar();
             await cargarDatosSupabase();
+            if (enlaceCompartidoPendiente) {
+                const pendiente = enlaceCompartidoPendiente;
+                enlaceCompartidoPendiente = null;
+                mostrarUbicacionCompartidaEnMapa(pendiente);
+            }
         })();
 
         L.control.layers(
