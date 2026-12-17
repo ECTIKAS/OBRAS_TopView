@@ -393,6 +393,7 @@ window.__TOPVIEW_CONFIG__ = {
         const basesGroup = L.layerGroup().addTo(map);
         // Capa BBDD_BARES: oculta por defecto, activable desde el control de capas
         const baresGroup = L.layerGroup();
+        let baresItems = [];
 
         const satelliteLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { 
             maxZoom: 22, 
@@ -1271,8 +1272,69 @@ window.__TOPVIEW_CONFIG__ = {
             );
         }
 
+        
+        function mostrarBaresCercanos(keyId) {
+            const info = datosUbicacionesMenu[keyId];
+            if (!info) return;
+
+            if (!Array.isArray(baresItems) || baresItems.length === 0) {
+                alert("No hay bares disponibles en BBDD_BARES.");
+                return;
+            }
+
+            if (obraSeleccionadaId !== keyId) {
+                limpiarSeleccionAnterior();
+                obraSeleccionadaId = keyId;
+            } else if (vueloPendienteHandler) {
+                map.off('moveend', vueloPendienteHandler);
+                vueloPendienteHandler = null;
+            }
+            marcarObraSeleccionadaEnDropdown(keyId);
+            document.getElementById('dropdown-title').innerText = `📍 ${info.nombre}`;
+
+            const usarGps = Boolean(
+                ubicacionActiva &&
+                ultimaCoordsUsuario &&
+                Number.isFinite(ultimaCoordsUsuario.lat) &&
+                Number.isFinite(ultimaCoordsUsuario.lng)
+            );
+
+            const origen = usarGps
+                ? { lat: ultimaCoordsUsuario.lat, lng: ultimaCoordsUsuario.lng }
+                : { lat: info.lat, lng: info.lng };
+
+            const ordenados = baresItems
+                .map(b => ({
+                    ...b,
+                    distancia: map.distance([origen.lat, origen.lng], [b.lat, b.lng])
+                }))
+                .sort((a, b) => a.distancia - b.distancia);
+
+            const cercanos = ordenados.slice(0, 2);
+
+            if (!map.hasLayer(baresGroup)) {
+                map.addLayer(baresGroup);
+            }
+
+            const puntosEncuadre = [[origen.lat, origen.lng]];
+            cercanos.forEach(b => puntosEncuadre.push([b.lat, b.lng]));
+
+            const bounds = L.latLngBounds(puntosEncuadre);
+            map.closePopup();
+            map.stop();
+
+            if (bounds.isValid()) {
+                map.flyToBounds(bounds, {
+                    padding: [70, 70],
+                    maxZoom: 18,
+                    duration: 1.2
+                });
+            }
+        }
+
         function cargarBaresEnCapa(listBares) {
             baresGroup.clearLayers();
+            baresItems = [];
             if (!Array.isArray(listBares) || listBares.length === 0) return;
 
             const pinBarNaranjaSvg = `<svg width="20" height="27" viewBox="0 0 28 38" xmlns="http://www.w3.org/2000/svg"><path d="M14 0C6.268 0 0 6.268 0 14C0 24.5 14 38 14 38C14 38 28 24.5 28 14C28 6.268 21.732 0 14 0Z" fill="#e67e22" stroke="#ffffff" stroke-width="1.5"/><circle cx="14" cy="14" r="5" fill="#ffffff"/></svg>`;
@@ -1317,6 +1379,15 @@ window.__TOPVIEW_CONFIG__ = {
 
                     const markerBar = L.marker([coords.lat, coords.lng], { icon: barIcon }).bindPopup(popupBarHtml);
                     baresGroup.addLayer(markerBar);
+                    baresItems.push({
+                        nombre: nombreBar,
+                        ubicacion: ubicacionBar,
+                        zona: zonaBar,
+                        notas: notasBar,
+                        lat: coords.lat,
+                        lng: coords.lng,
+                        marker: markerBar
+                    });
                 } catch (errBar) {
                     console.warn("Error al procesar fila de BBDD_BARES:", errBar);
                 }
@@ -1428,6 +1499,8 @@ window.__TOPVIEW_CONFIG__ = {
                                 
                                 <a href="javascript:void(0);" class="pill-btn btn-descargar-parcela" data-key="${keyId}">◇ PARCELA</a>
                                 
+                                <a href="javascript:void(0);" class="pill-btn btn-donde-comer" data-key="${keyId}">🍽️ DONDE COMER</a>
+                                
                                 ${dondeComer ? `<div class="pill-btn" title="${escapeHtml(dondeComer)}">🍽️ COMER</div>` : ''}
 
                                 <button type="button" class="btn-toggle-detalles" onclick="let el = document.getElementById('det_${keyId}'); el.classList.toggle('show'); this.innerText = el.classList.contains('show') ? '▲ Ocultar datos' : '📋 Ver todos los datos';">📋 Ver todos los datos</button>
@@ -1464,6 +1537,10 @@ window.__TOPVIEW_CONFIG__ = {
                             }
                             if (btnParcela) {
                                 btnParcela.onclick = () => descargarParcelaCompleta(dxfGithubRaw, gmlGithubRaw, nombreObra);
+                            }
+                            const btnDondeComer = popupNode.querySelector('.btn-donde-comer');
+                            if (btnDondeComer) {
+                                btnDondeComer.onclick = () => mostrarBaresCercanos(keyId);
                             }
                         });
 
