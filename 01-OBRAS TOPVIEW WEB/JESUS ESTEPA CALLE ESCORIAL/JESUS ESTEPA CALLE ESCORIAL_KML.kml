@@ -1,50 +1,50 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <kml xmlns="http://www.opengis.net/kml/2.2" xmlns:gx="http://www.google.com/kml/ext/2.2">
-    <Document id="24749">
-        <Folder id="24750">
-            <Style id="24754">
-                <IconStyle id="24755">
+    <Document id="25401">
+        <Folder id="25402">
+            <Style id="25406">
+                <IconStyle id="25407">
                     <color>ff0000ff</color>
                     <colorMode>normal</colorMode>
                     <scale>0.8</scale>
                     <heading>0</heading>
-                    <Icon id="24756">
+                    <Icon id="25408">
                         <href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href>
                     </Icon>
                 </IconStyle>
             </Style>
-            <Style id="24760">
-                <IconStyle id="24761">
+            <Style id="25412">
+                <IconStyle id="25413">
                     <color>ff0000ff</color>
                     <colorMode>normal</colorMode>
                     <scale>0.8</scale>
                     <heading>0</heading>
-                    <Icon id="24762">
+                    <Icon id="25414">
                         <href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href>
                     </Icon>
                 </IconStyle>
             </Style>
             <name>Bases.bax</name>
-            <Placemark id="24752">
+            <Placemark id="25404">
                 <name>B1</name>
                 <description>&lt;b&gt;UTM:&lt;/b&gt; X 323619.297 | Y 4041476.515 | Z 50.845&lt;br/&gt;&lt;div style='text-align:center;'&gt;S/F&lt;/div&gt;</description>
-                <TimeStamp id="24753">
+                <TimeStamp id="25405">
                     <when>2026-11-30T19:05:22.453610</when>
                 </TimeStamp>
-                <styleUrl>#24754</styleUrl>
-                <Point id="24751">
+                <styleUrl>#25406</styleUrl>
+                <Point id="25403">
                     <coordinates>-4.969464026169991,36.50238687114005,50.845</coordinates>
                     <altitudeMode>absolute</altitudeMode>
                 </Point>
             </Placemark>
-            <Placemark id="24758">
+            <Placemark id="25410">
                 <name>B2</name>
                 <description>&lt;b&gt;UTM:&lt;/b&gt; X 323606.451 | Y 4041498.769 | Z 50.632&lt;br/&gt;&lt;div style='text-align:center;'&gt;S/F&lt;/div&gt;</description>
-                <TimeStamp id="24759">
+                <TimeStamp id="25411">
                     <when>2026-11-30T19:05:22.453610</when>
                 </TimeStamp>
-                <styleUrl>#24760</styleUrl>
-                <Point id="24757">
+                <styleUrl>#25412</styleUrl>
+                <Point id="25409">
                     <coordinates>-4.969612468363673,36.50258500859481,50.632</coordinates>
                     <altitudeMode>absolute</altitudeMode>
                 </Point>

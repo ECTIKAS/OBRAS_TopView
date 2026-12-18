@@ -1,50 +1,50 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <kml xmlns="http://www.opengis.net/kml/2.2" xmlns:gx="http://www.google.com/kml/ext/2.2">
-    <Document id="14789">
-        <Folder id="14790">
-            <Style id="14794">
-                <IconStyle id="14795">
+    <Document id="15331">
+        <Folder id="15332">
+            <Style id="15336">
+                <IconStyle id="15337">
                     <color>ff0000ff</color>
                     <colorMode>normal</colorMode>
                     <scale>0.8</scale>
                     <heading>0</heading>
-                    <Icon id="14796">
+                    <Icon id="15338">
                         <href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href>
                     </Icon>
                 </IconStyle>
             </Style>
-            <Style id="14800">
-                <IconStyle id="14801">
+            <Style id="15342">
+                <IconStyle id="15343">
                     <color>ff0000ff</color>
                     <colorMode>normal</colorMode>
                     <scale>0.8</scale>
                     <heading>0</heading>
-                    <Icon id="14802">
+                    <Icon id="15344">
                         <href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href>
                     </Icon>
                 </IconStyle>
             </Style>
             <name>BASES V1.bax</name>
-            <Placemark id="14792">
+            <Placemark id="15334">
                 <name>A 1</name>
                 <description>&lt;b&gt;UTM:&lt;/b&gt; X 351281.996 | Y 4043179.366 | Z 85.504&lt;br/&gt;&lt;div style='text-align:center;'&gt;S/F&lt;/div&gt;</description>
-                <TimeStamp id="14793">
+                <TimeStamp id="15335">
                     <when>2026-11-30T19:04:14.899768</when>
                 </TimeStamp>
-                <styleUrl>#14794</styleUrl>
-                <Point id="14791">
+                <styleUrl>#15336</styleUrl>
+                <Point id="15333">
                     <coordinates>-4.661039043500515,36.52243093158834,85.50447377553736</coordinates>
                     <altitudeMode>absolute</altitudeMode>
                 </Point>
             </Placemark>
-            <Placemark id="14798">
+            <Placemark id="15340">
                 <name>A 2</name>
                 <description>&lt;b&gt;UTM:&lt;/b&gt; X 351289.883 | Y 4043197.453 | Z 86.807&lt;br/&gt;&lt;div style='text-align:center;'&gt;S/F&lt;/div&gt;</description>
-                <TimeStamp id="14799">
+                <TimeStamp id="15341">
                     <when>2026-11-30T19:04:14.899768</when>
                 </TimeStamp>
-                <styleUrl>#14800</styleUrl>
-                <Point id="14797">
+                <styleUrl>#15342</styleUrl>
+                <Point id="15339">
                     <coordinates>-4.660954468333848,36.522595139255074,86.807315030743</coordinates>
                     <altitudeMode>absolute</altitudeMode>
                 </Point>
