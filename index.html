@@ -274,14 +274,6 @@
             min-height: 68px;
             resize: vertical;
         }
-        .modal-bar-ubicacion {
-            font-size: 11px;
-            color: #cbd5e1;
-            background: rgba(255, 255, 255, 0.06);
-            border-radius: 8px;
-            padding: 6px 8px;
-            word-break: break-all;
-        }
         .modal-bar-actions {
             display: flex;
             gap: 8px;
@@ -456,13 +448,14 @@
     <div id="map"></div>
 
     <script>
-window.__TOPVIEW_CONFIG__ = {
+window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
   SUPABASE_URL: "https://xmqydufrbseyenfixyhv.supabase.co",
   SUPABASE_KEY: "sb_publishable__H-o4tH5F21WrMMepUEASA_gHz_WVxs",
   GITHUB_BASE_RAW: "https://raw.githubusercontent.com/ECTIKAS/OBRAS_TopView/main/01-OBRAS%20TOPVIEW%20WEB",
   GITHUB_SW_URL: "https://raw.githubusercontent.com/ECTIKAS/OBRAS_TopView/main/sw.js",
-  GITHUB_INDEX_URL: "https://raw.githubusercontent.com/ECTIKAS/OBRAS_TopView/main/index-completo.html"
-};
+  GITHUB_INDEX_URL: "https://raw.githubusercontent.com/ECTIKAS/OBRAS_TopView/main/index-OBRAS%20TOPVIEW%20WEB_6.html",
+  RESOLVER_MAPS_URL: "https://xmqydufrbseyenfixyhv.supabase.co/functions/v1/dynamic-action"
+});
 </script>
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
     <script>
@@ -475,6 +468,7 @@ window.__TOPVIEW_CONFIG__ = {
         const GITHUB_BASE_RAW = _APP_ENV.GITHUB_BASE_RAW || "https://raw.githubusercontent.com/ECTIKAS/OBRAS_TopView/main/01-OBRAS%20TOPVIEW%20WEB";
         const GITHUB_SW_URL = _APP_ENV.GITHUB_SW_URL || "https://raw.githubusercontent.com/ECTIKAS/OBRAS_TopView/main/sw.js";
         const GITHUB_INDEX_URL = _APP_ENV.GITHUB_INDEX_URL || "";
+        const RESOLVER_MAPS_URL = _APP_ENV.RESOLVER_MAPS_URL || "https://xmqydufrbseyenfixyhv.supabase.co/functions/v1/dynamic-action";
 
         async function limpiarCacheAlIniciar() {
             try {
@@ -539,10 +533,11 @@ window.__TOPVIEW_CONFIG__ = {
                 try {
                     const sep = url.includes('?') ? '&' : '?';
                     const res = await fetch(`${url}${sep}t=${Date.now()}`, {
-                        method: 'HEAD',
+                        method: 'GET',
                         cache: 'no-store'
                     });
-                    const marcador = res.headers.get('etag') || res.headers.get('last-modified');
+                    if (!res.ok) continue;
+                    const marcador = res.headers.get('etag') || res.headers.get('last-modified') || String((await res.text()).length);
                     if (!marcador) continue;
 
                     const anterior = sessionStorage.getItem(claveStorage);
@@ -828,6 +823,30 @@ window.__TOPVIEW_CONFIG__ = {
             titulo.innerText = barSeleccionadoKey ? `🍺 ${(baresItems.find(b => b.keyBar === barSeleccionadoKey)?.nombre || '')}` : `🍺 Bares (${baresItems.length})...`;
         }
 
+        async function resolverEnlaceMapsServidor(rawUrl) {
+            if (!RESOLVER_MAPS_URL || !rawUrl) return null;
+            try {
+                const sep = RESOLVER_MAPS_URL.includes('?') ? '&' : '?';
+                const headers = { "Content-Type": "application/json" };
+                if (SUPABASE_KEY) {
+                    headers.apikey = SUPABASE_KEY;
+                    headers.Authorization = `Bearer ${SUPABASE_KEY}`;
+                }
+                const res = await fetch(`${RESOLVER_MAPS_URL}${sep}url=${encodeURIComponent(rawUrl)}`, {
+                    method: 'GET',
+                    cache: 'no-store',
+                    headers
+                });
+                const data = await res.json().catch(() => null);
+                if (!res.ok || !data) return null;
+                if (data.ok && Number.isFinite(data.lat) && Number.isFinite(data.lng)) {
+                    return { lat: data.lat, lng: data.lng, urlFinal: data.url_final || rawUrl };
+                }
+            } catch (_) {}
+            return null;
+        }
+        window.resolverEnlaceMapsServidor = resolverEnlaceMapsServidor;
+
         function abrirModalNuevoBarManual() {
             const existente = document.getElementById('modal-nuevo-bar-overlay');
             if (existente) existente.remove();
@@ -886,9 +905,10 @@ window.__TOPVIEW_CONFIG__ = {
 
                 const resuelto = resolverEnlaceCompartidoTexto(rawEnlace);
                 const enlaceMaps = (resuelto && resuelto.url) ? resuelto.url : rawEnlace;
-                const coords = extraerLatLngDeTexto(rawCoords)
+                let coords = extraerLatLngDeTexto(rawCoords)
                     || (resuelto && Number.isFinite(resuelto.lat) && Number.isFinite(resuelto.lng) ? { lat: resuelto.lat, lng: resuelto.lng } : null)
                     || extraerLatLngDeTexto(rawEnlace);
+                let enlaceParaGuardar = enlaceMaps;
 
                 if (!/^https?:\/\//i.test(enlaceMaps) && !coords) {
                     msgEl.textContent = "Pega un enlace válido de Google Maps (maps.app.goo.gl/...) o coordenadas.";
@@ -903,15 +923,25 @@ window.__TOPVIEW_CONFIG__ = {
 
                 const btnGuardar = overlay.querySelector('#btn-guardar-bar');
                 btnGuardar.disabled = true;
-                btnGuardar.textContent = "Guardando...";
                 msgEl.textContent = "";
 
+                if (!coords && /^https?:\/\//i.test(enlaceMaps)) {
+                    btnGuardar.textContent = "Resolviendo enlace...";
+                    const remoto = await resolverEnlaceMapsServidor(enlaceMaps);
+                    if (remoto) {
+                        coords = { lat: remoto.lat, lng: remoto.lng };
+                        enlaceParaGuardar = remoto.urlFinal;
+                    }
+                }
+
+                btnGuardar.textContent = "Guardando...";
+
                 try {
-                    const creado = await insertarBarEnSupabase({ nombreBar, zona, notas, ubicacion: enlaceMaps });
+                    const creado = await insertarBarEnSupabase({ nombreBar, zona, notas, ubicacion: enlaceParaGuardar });
                     const idBar = obtenerCampo(creado, "ID", "id");
                     const keyBar = `bar_${idBar || baresItems.length}_${Math.random().toString(36).substring(7)}`.replace(/[^a-zA-Z0-9_-]/g, "_");
                     const barItem = {
-                        id: idBar, keyBar, nombre: nombreBar, ubicacion: enlaceMaps, zona, notas,
+                        id: idBar, keyBar, nombre: nombreBar, ubicacion: enlaceParaGuardar, zona, notas,
                         lat: coords ? coords.lat : null, lng: coords ? coords.lng : null, marker: null
                     };
 
@@ -933,7 +963,7 @@ window.__TOPVIEW_CONFIG__ = {
                     actualizarDesplegableBares();
                     if (coords) seleccionarBarEnMapa(barItem, true);
                     overlay.remove();
-                    if (!coords) alert("Bar guardado en Supabase. Como el enlace corto no incluye coordenadas, no se pudo pintar el pin en el mapa.");
+                    if (!coords) alert("Bar guardado en Supabase. No se obtuvieron coordenadas automáticamente; puedes añadirlas manualmente.");
                 } catch (err) {
                     msgEl.textContent = "Error al guardar en Supabase: " + (err.message || err);
                     btnGuardar.disabled = false;
@@ -1089,24 +1119,9 @@ window.__TOPVIEW_CONFIG__ = {
                 : { color: '#ff0000', weight: 3, fillColor: '#ff0000', fillOpacity: 0.25 });
         }
 
-        function puntoDentroDePoligono(latlng, poligono) {
-            if (!latlng || !poligono || !parcelasGroup.hasLayer(poligono)) return false;
-            const bounds = poligono.getBounds();
-            if (!bounds.isValid() || !bounds.contains(latlng)) return false;
-            const latlngs = poligono.getLatLngs();
-            const anillo = Array.isArray(latlngs[0]) && Array.isArray(latlngs[0][0]) ? latlngs[0][0] : (Array.isArray(latlngs[0]) ? latlngs[0] : latlngs);
-            if (!Array.isArray(anillo) || anillo.length < 3) return true;
-            let dentro = false;
-            for (let i = 0, j = anillo.length - 1; i < anillo.length; j = i++) {
-                const xi = anillo[i].lng, yi = anillo[i].lat, xj = anillo[j].lng, yj = anillo[j].lat;
-                if (((yi > latlng.lat) !== (yj > latlng.lat)) && (latlng.lng < (xj - xi) * (latlng.lat - yi) / ((yj - yi) || 1e-12) + xi)) dentro = !dentro;
-            }
-            return dentro;
-        }
-
         function configurarPulsacionLargaParcela(poligono, keyId, nombreObra, kmlUrl) {
-            let holdTimer = null, holdCompletedAt = 0, inicioTouch = null;
-            const cancelar = () => { if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; } inicioTouch = null; if (map.dragging && !map.dragging.enabled()) map.dragging.enable(); };
+            let holdTimer = null, holdCompletedAt = 0;
+            const cancelar = () => { if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; } if (map.dragging && !map.dragging.enabled()) map.dragging.enable(); };
             const completar = async () => {
                 holdCompletedAt = Date.now(); cancelar();
                 const info = datosUbicacionesMenu[keyId] || {};
@@ -1115,9 +1130,8 @@ window.__TOPVIEW_CONFIG__ = {
                 mostrarEtiquetaDebajoParcela(keyId, nombreObra, poligono);
                 await marcarParcelaOkEnSupabase(info.idObra, nombreObra).catch(() => {});
             };
-            poligono.on('mousedown', (e) => {
+            poligono.on('mousedown', () => {
                 cancelar();
-                inicioTouch = e?.originalEvent ? { x: e.originalEvent.clientX, y: e.originalEvent.clientY } : null;
                 if (map.dragging) map.dragging.disable();
                 holdTimer = setTimeout(completar, DURACION_PULSACION_PARCELA_MS);
             });
