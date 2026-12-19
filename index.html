@@ -251,6 +251,22 @@
             align-items: center;
             gap: 8px;
         }
+        .modal-bar-row-btn {
+            display: flex;
+            gap: 6px;
+            align-items: center;
+        }
+        .modal-bar-mini-btn {
+            padding: 8px 10px;
+            border-radius: 8px;
+            border: 1px solid rgba(255, 255, 255, 0.45);
+            background: #2b5797;
+            color: #ffffff;
+            font-size: 12px;
+            font-weight: bold;
+            cursor: pointer;
+            white-space: nowrap;
+        }
         .modal-bar-field {
             display: flex;
             flex-direction: column;
@@ -298,8 +314,11 @@
         }
         .modal-bar-msg {
             font-size: 12px;
-            color: #fca5a5;
+            color: #93c5fd;
             min-height: 16px;
+        }
+        .modal-bar-msg.error {
+            color: #fca5a5;
         }
 
         .custom-pin {
@@ -439,7 +458,7 @@
             </div>
             <ul id="bares-dropdown-list" class="dropdown-list"></ul>
         </div>
-        <button id="btn-add-bar-bottom" type="button" title="Añadir bar desde enlace de Google Maps" onclick="abrirModalNuevoBarManual()">+</button>
+        <button id="btn-add-bar-bottom" type="button" title="Abrir Google Maps Web y añadir bar" onclick="abrirModalNuevoBarManual()">+</button>
     </div>
 
     <div id="sw-version-badge">SW</div>
@@ -489,17 +508,12 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
 
         function extraerVersionSw(textoSw) {
             if (!textoSw) return null;
-            const patrones = [
-                /(?:CACHE_NAME|CACHE_VERSION|APP_VERSION|VERSION|SW_VERSION)\s*[:=]\s*['"`]([^'"`\n]+)['"`]/i,
-                /topview[-_]?v?(\d+(?:\.\d+)+)/i,
-                /\bv(\d+(?:\.\d+)+)\b/i
-            ];
-            for (const re of patrones) {
-                const m = textoSw.match(re);
-                if (m && m[1]) {
-                    const val = m[1].trim();
-                    return val.toLowerCase().startsWith('v') ? val : `v${val}`;
-                }
+            const matchCacheConst = textoSw.match(/(?:CACHE_NAME|CACHE_VERSION|APP_VERSION|VERSION|SW_VERSION)\s*[:=]\s*['"`]([^'"`\n]+)['"`]/i);
+            const candidato = matchCacheConst ? matchCacheConst[1].trim() : textoSw;
+            const matchSemver = candidato.match(/\bv?\d+\.\d+(?:\.\d+)+(?:[-._a-zA-Z0-9]+)?\b/);
+            if (matchSemver && matchSemver[0]) {
+                const v = matchSemver[0];
+                return v.toLowerCase().startsWith('v') ? v : `v${v}`;
             }
             return null;
         }
@@ -847,9 +861,124 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
         }
         window.resolverEnlaceMapsServidor = resolverEnlaceMapsServidor;
 
+        function obtenerCoordsContextoActual() {
+            // 1. Marcador de obra seleccionada
+            if (obraSeleccionadaId && datosUbicacionesMenu[obraSeleccionadaId]) {
+                const obra = datosUbicacionesMenu[obraSeleccionadaId];
+                const latLng = obra.marker?.getLatLng?.();
+                const lat = latLng ? latLng.lat : obra.lat;
+                const lng = latLng ? latLng.lng : obra.lng;
+                if (Number.isFinite(lat) && Number.isFinite(lng)) {
+                    return { lat, lng, origen: `Obra: ${obra.nombre}` };
+                }
+            }
+
+            // 2. Marcador de bar seleccionado
+            if (barSeleccionadoKey) {
+                const bar = baresItems.find(b => b.keyBar === barSeleccionadoKey);
+                if (bar) {
+                    const latLng = bar.marker?.getLatLng?.();
+                    const lat = latLng ? latLng.lat : bar.lat;
+                    const lng = latLng ? latLng.lng : bar.lng;
+                    if (Number.isFinite(lat) && Number.isFinite(lng)) {
+                        return { lat, lng, origen: `Bar: ${bar.nombre}` };
+                    }
+                }
+            }
+
+            // 3. Ubicación GPS activa del usuario
+            if (ubicacionActiva && ultimaCoordsUsuario && Number.isFinite(ultimaCoordsUsuario.lat) && Number.isFinite(ultimaCoordsUsuario.lng)) {
+                return { lat: ultimaCoordsUsuario.lat, lng: ultimaCoordsUsuario.lng, origen: "Mi Ubicación GPS" };
+            }
+
+            // 4. Centro actual del mapa
+            if (map && map.getCenter) {
+                const c = map.getCenter();
+                if (Number.isFinite(c.lat) && Number.isFinite(c.lng)) {
+                    return { lat: c.lat, lng: c.lng, origen: "Centro del mapa" };
+                }
+            }
+            return null;
+        }
+
+        function construirUrlGoogleMapsWeb() {
+            const ctx = obtenerCoordsContextoActual();
+            if (ctx) {
+                return `https://www.google.com/maps/@${ctx.lat.toFixed(6)},${ctx.lng.toFixed(6)},19z`;
+            }
+            return "https://www.google.com/maps";
+        }
+
+        function abrirGoogleMapsWebParaCopiar() {
+            const urlMaps = construirUrlGoogleMapsWeb();
+            window.open(urlMaps, "_blank", "noopener,noreferrer");
+        }
+
+        function calcularDistanciaMetros(lat1, lng1, lat2, lng2) {
+            const R = 6371000;
+            const dLat = (lat2 - lat1) * Math.PI / 180;
+            const dLng = (lng2 - lng1) * Math.PI / 180;
+            const a = Math.sin(dLat / 2) ** 2 +
+                Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLng / 2) ** 2;
+            return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+        }
+
+        async function buscarBarPorCoordenadasRadio5m(lat, lng) {
+            const radioMetros = 5;
+            try {
+                const query = `[out:json][timeout:8];(node(around:${radioMetros},${lat},${lng})["name"];way(around:${radioMetros},${lat},${lng})["name"];);out center 10;`;
+                const res = await fetch("https://overpass-api.de/api/interpreter", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8" },
+                    body: `data=${encodeURIComponent(query)}`
+                });
+                if (res.ok) {
+                    const data = await res.json();
+                    const elementos = Array.isArray(data?.elements) ? data.elements : [];
+                    const candidatos = elementos
+                        .map(el => {
+                            const tags = el.tags || {};
+                            const nombre = String(tags.name || "").trim();
+                            if (!nombre) return null;
+                            const eLat = Number.isFinite(el.lat) ? el.lat : el.center?.lat;
+                            const eLng = Number.isFinite(el.lon) ? el.lon : el.center?.lon;
+                            const dist = (Number.isFinite(eLat) && Number.isFinite(eLng))
+                                ? calcularDistanciaMetros(lat, lng, eLat, eLng)
+                                : 0;
+                            const esBar = /^(bar|pub|cafe|café|biergarten|restaurant|fast_food)$/i.test(String(tags.amenity || ""));
+                            const zona = String(tags["addr:city"] || tags["addr:suburb"] || tags["addr:place"] || "").trim();
+                            return { nombre, zona, dist, esBar };
+                        })
+                        .filter(Boolean)
+                        .sort((a, b) => (b.esBar - a.esBar) || (a.dist - b.dist));
+                    if (candidatos.length > 0) {
+                        return { nombre: candidatos[0].nombre, zona: candidatos[0].zona, fuente: "Overpass (5m)" };
+                    }
+                }
+            } catch (_) {}
+
+            try {
+                const resNom = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lng)}&zoom=19&addressdetails=1`, {
+                    headers: { "Accept": "application/json" }
+                });
+                if (resNom.ok) {
+                    const dataNom = await resNom.json();
+                    const addr = dataNom?.address || {};
+                    const nombre = String(dataNom?.name || addr.amenity || addr.bar || addr.pub || addr.cafe || "").trim();
+                    const zona = String(addr.city || addr.town || addr.village || addr.suburb || "").trim();
+                    if (nombre) return { nombre, zona, fuente: "Nominatim" };
+                }
+            } catch (_) {}
+
+            return null;
+        }
+
         function abrirModalNuevoBarManual() {
             const existente = document.getElementById('modal-nuevo-bar-overlay');
             if (existente) existente.remove();
+
+            const ctxInicial = obtenerCoordsContextoActual();
+            abrirGoogleMapsWebParaCopiar();
 
             const overlay = document.createElement('div');
             overlay.id = 'modal-nuevo-bar-overlay';
@@ -858,16 +987,19 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
                 <div class="modal-bar-card" role="dialog" aria-modal="true">
                     <div class="modal-bar-title">🍺 Añadir BAR NUEVO</div>
                     <label class="modal-bar-field">
-                        ENLACE DE GOOGLE MAPS (corto o largo)
-                        <input id="input-enlace-bar" class="modal-bar-input" type="text" placeholder="https://maps.app.goo.gl/..." autocomplete="off" />
+                        ENLACE DE GOOGLE MAPS WEB (con coordenadas)
+                        <div class="modal-bar-row-btn">
+                            <input id="input-enlace-bar" class="modal-bar-input" type="text" placeholder="Pega aquí la URL de Google Maps..." autocomplete="off" />
+                            <button id="btn-abrir-gmaps-web" type="button" class="modal-bar-mini-btn">Maps Web</button>
+                        </div>
                     </label>
                     <label class="modal-bar-field">
-                        COORDENADAS (opcional si el enlace corto no trae lat/lng)
+                        COORDENADAS (opcional si el enlace ya las trae)
                         <input id="input-coords-bar" class="modal-bar-input" type="text" placeholder="Ej: 36.7213, -4.4214" autocomplete="off" />
                     </label>
                     <label class="modal-bar-field">
-                        NOMBRE DE BAR
-                        <input id="input-nombre-bar" class="modal-bar-input" type="text" placeholder="Nombre del bar" autocomplete="off" />
+                        NOMBRE DE BAR (auto ≤5 m)
+                        <input id="input-nombre-bar" class="modal-bar-input" type="text" placeholder="Se rellena al pegar coordenadas" autocomplete="off" />
                     </label>
                     <label class="modal-bar-field">
                         ZONA
@@ -877,7 +1009,7 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
                         NOTAS
                         <textarea id="input-notas-bar" class="modal-bar-textarea" placeholder="Notas o comentarios"></textarea>
                     </label>
-                    <div id="modal-bar-msg" class="modal-bar-msg"></div>
+                    <div id="modal-bar-msg" class="modal-bar-msg">Maps Web abierto en ${escapeHtml(ctxInicial ? ctxInicial.origen : "el mapa")}. Copia la URL con coordenadas y pégala aquí.</div>
                     <div class="modal-bar-actions">
                         <button id="btn-cancelar-bar" type="button" class="modal-bar-btn cancelar">Cancelar</button>
                         <button id="btn-guardar-bar" type="button" class="modal-bar-btn guardar">Guardar Bar</button>
@@ -893,14 +1025,53 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
             const inputNotas = overlay.querySelector('#input-notas-bar');
             const msgEl = overlay.querySelector('#modal-bar-msg');
 
+            let ultimoCoordsBuscado = "";
+            const intentarAutocompletarNombre = async () => {
+                const rawEnlace = (inputEnlace.value || "").trim();
+                const rawCoords = (inputCoords.value || "").trim();
+                const resuelto = resolverEnlaceCompartidoTexto(rawEnlace);
+                let coords = extraerLatLngDeTexto(rawCoords)
+                    || (resuelto && Number.isFinite(resuelto.lat) && Number.isFinite(resuelto.lng) ? { lat: resuelto.lat, lng: resuelto.lng } : null)
+                    || extraerLatLngDeTexto(rawEnlace);
+
+                if (!coords && /^https?:\/\//i.test(rawEnlace)) {
+                    msgEl.classList.remove('error');
+                    msgEl.textContent = "Resolviendo enlace corto...";
+                    const remoto = await resolverEnlaceMapsServidor(rawEnlace);
+                    if (remoto) coords = { lat: remoto.lat, lng: remoto.lng };
+                }
+
+                if (!coords) return;
+                const clave = `${coords.lat.toFixed(6)},${coords.lng.toFixed(6)}`;
+                if (clave === ultimoCoordsBuscado) return;
+                ultimoCoordsBuscado = clave;
+
+                msgEl.classList.remove('error');
+                msgEl.textContent = "Buscando bar en un radio de 5 m...";
+                const hallado = await buscarBarPorCoordenadasRadio5m(coords.lat, coords.lng);
+                if (hallado) {
+                    if (!(inputNombre.value || "").trim()) inputNombre.value = hallado.nombre;
+                    if (hallado.zona && !(inputZona.value || "").trim()) inputZona.value = hallado.zona;
+                    msgEl.textContent = `Encontrado (≤5 m): ${hallado.nombre}`;
+                } else {
+                    msgEl.textContent = `Coordenadas detectadas (${clave}). Escribe el nombre del bar.`;
+                }
+            };
+
+            inputEnlace.addEventListener('change', intentarAutocompletarNombre);
+            inputEnlace.addEventListener('paste', () => setTimeout(intentarAutocompletarNombre, 80));
+            inputCoords.addEventListener('change', intentarAutocompletarNombre);
+
+            overlay.querySelector('#btn-abrir-gmaps-web').onclick = abrirGoogleMapsWebParaCopiar;
+
             setTimeout(() => inputEnlace && inputEnlace.focus(), 60);
             overlay.querySelector('#btn-cancelar-bar').onclick = () => overlay.remove();
 
             overlay.querySelector('#btn-guardar-bar').onclick = async () => {
                 const rawEnlace = (inputEnlace.value || "").trim();
                 const rawCoords = (inputCoords.value || "").trim();
-                const nombreBar = (inputNombre.value || "").trim();
-                const zona = (inputZona.value || "").trim();
+                let nombreBar = (inputNombre.value || "").trim();
+                let zona = (inputZona.value || "").trim();
                 const notas = (inputNotas.value || "").trim();
 
                 const resuelto = resolverEnlaceCompartidoTexto(rawEnlace);
@@ -911,18 +1082,15 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
                 let enlaceParaGuardar = enlaceMaps;
 
                 if (!/^https?:\/\//i.test(enlaceMaps) && !coords) {
-                    msgEl.textContent = "Pega un enlace válido de Google Maps (maps.app.goo.gl/...) o coordenadas.";
+                    msgEl.classList.add('error');
+                    msgEl.textContent = "Pega un enlace de Google Maps con coordenadas o indica coordenadas.";
                     inputEnlace.focus();
-                    return;
-                }
-                if (!nombreBar) {
-                    msgEl.textContent = "Introduce el NOMBRE DE BAR.";
-                    inputNombre.focus();
                     return;
                 }
 
                 const btnGuardar = overlay.querySelector('#btn-guardar-bar');
                 btnGuardar.disabled = true;
+                msgEl.classList.remove('error');
                 msgEl.textContent = "";
 
                 if (!coords && /^https?:\/\//i.test(enlaceMaps)) {
@@ -932,6 +1100,24 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
                         coords = { lat: remoto.lat, lng: remoto.lng };
                         enlaceParaGuardar = remoto.urlFinal;
                     }
+                }
+
+                if (coords && !nombreBar) {
+                    btnGuardar.textContent = "Buscando bar (5m)...";
+                    const hallado = await buscarBarPorCoordenadasRadio5m(coords.lat, coords.lng);
+                    if (hallado) {
+                        nombreBar = hallado.nombre;
+                        if (!zona && hallado.zona) zona = hallado.zona;
+                    }
+                }
+
+                if (!nombreBar) {
+                    msgEl.classList.add('error');
+                    msgEl.textContent = "No se encontró bar en 5 m; introduce el NOMBRE DE BAR.";
+                    btnGuardar.disabled = false;
+                    btnGuardar.textContent = "Guardar Bar";
+                    inputNombre.focus();
+                    return;
                 }
 
                 btnGuardar.textContent = "Guardando...";
@@ -965,6 +1151,7 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
                     overlay.remove();
                     if (!coords) alert("Bar guardado en Supabase. No se obtuvieron coordenadas automáticamente; puedes añadirlas manualmente.");
                 } catch (err) {
+                    msgEl.classList.add('error');
                     msgEl.textContent = "Error al guardar en Supabase: " + (err.message || err);
                     btnGuardar.disabled = false;
                     btnGuardar.textContent = "Guardar Bar";
@@ -1383,7 +1570,7 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
                 <div class="modal-bar-card">
                     <div class="modal-bar-title">✏️ Editar NOTAS · ${escapeHtml(barItem.nombre || "Bar")}</div>
                     <textarea id="input-editar-notas-bar" class="modal-bar-textarea">${escapeHtml(barItem.notas || "")}</textarea>
-                    <div id="modal-editar-notas-msg" class="modal-bar-msg"></div>
+                    <div id="modal-editar-notas-msg" class="modal-bar-msg error"></div>
                     <div class="modal-bar-actions">
                         <button id="btn-cancelar-editar-notas" type="button" class="modal-bar-btn cancelar">Cancelar</button>
                         <button id="btn-guardar-editar-notas" type="button" class="modal-bar-btn guardar">Guardar</button>
