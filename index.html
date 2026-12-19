@@ -400,6 +400,12 @@
             align-items: center;
             justify-content: center;
             flex-shrink: 0;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+        }
+        #btn-add-bar-bottom.bloqueado {
+            opacity: 0.45;
         }
         #btn-add-bar-bottom:active { transform: scale(0.95); }
 
@@ -461,7 +467,7 @@
             </div>
             <ul id="bares-dropdown-list" class="dropdown-list"></ul>
         </div>
-        <button id="btn-add-bar-bottom" type="button" title="Abrir Google Maps en navegador y añadir bar" onclick="abrirModalNuevoBarManual()">+</button>
+        <button id="btn-add-bar-bottom" class="bloqueado" type="button" aria-disabled="true">+</button>
     </div>
 
     <div id="sw-version-badge">SW</div>
@@ -482,6 +488,7 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
     <script>
         const DURACION_PULSACION_PARCELA_MS = 4000;
+        const DURACION_PULSACION_ADD_BAR_MS = 3000;
         const TOLERANCIA_MOVIMIENTO_HOLD_PX = 20;
 
         const _APP_ENV = (typeof window !== "undefined" && window.__TOPVIEW_CONFIG__) || {};
@@ -840,26 +847,83 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
             titulo.innerText = barSeleccionadoKey ? `🍺 ${(baresItems.find(b => b.keyBar === barSeleccionadoKey)?.nombre || '')}` : `🍺 Bares (${baresItems.length})...`;
         }
 
+        function esEnlaceCortoMaps(rawUrl) {
+            if (!rawUrl || typeof rawUrl !== 'string') return false;
+            return /^https?:\/\/(?:maps\.app\.goo\.gl|goo\.gl\/maps|g\.page|share\.google)\//i.test(rawUrl.trim());
+        }
+
+        function extraerUrlDesdeHtmlRedireccion(htmlTexto, baseUrl = "") {
+            if (!htmlTexto || typeof htmlTexto !== 'string') return "";
+            const patrones = [
+                /<meta[^>]+http-equiv=["']?refresh["']?[^>]+content=["'][^"']*url=([^"'\s;>]+)/i,
+                /<link[^>]+rel=["']?canonical["']?[^>]+href=["']([^"']+)/i,
+                /<meta[^>]+property=["']?og:url["']?[^>]+content=["']([^"']+)/i,
+                /https?:\/\/(?:www\.)?google\.[a-z.]+\/maps[^\s"'<>)]*/i
+            ];
+            for (const p of patrones) {
+                const m = htmlTexto.match(p);
+                if (m && m[1]) {
+                    try { return new URL(m[1], baseUrl || undefined).toString(); } catch (_) { return m[1]; }
+                }
+                if (m && m[0] && p === patrones[3]) return m[0];
+            }
+            return "";
+        }
+
         async function resolverEnlaceMapsServidor(rawUrl) {
-            if (!RESOLVER_MAPS_URL || !rawUrl) return null;
-            try {
-                const sep = RESOLVER_MAPS_URL.includes('?') ? '&' : '?';
-                const headers = { "Content-Type": "application/json" };
-                if (SUPABASE_KEY) {
-                    headers.apikey = SUPABASE_KEY;
-                    headers.Authorization = `Bearer ${SUPABASE_KEY}`;
-                }
-                const res = await fetch(`${RESOLVER_MAPS_URL}${sep}url=${encodeURIComponent(rawUrl)}`, {
-                    method: 'GET',
-                    cache: 'no-store',
-                    headers
-                });
-                const data = await res.json().catch(() => null);
-                if (!res.ok || !data) return null;
-                if (data.ok && Number.isFinite(data.lat) && Number.isFinite(data.lng)) {
-                    return { lat: data.lat, lng: data.lng, urlFinal: data.url_final || rawUrl };
-                }
-            } catch (_) {}
+            if (!rawUrl) return null;
+
+            if (RESOLVER_MAPS_URL) {
+                try {
+                    const sep = RESOLVER_MAPS_URL.includes('?') ? '&' : '?';
+                    const headers = { "Content-Type": "application/json" };
+                    if (SUPABASE_KEY) {
+                        headers.apikey = SUPABASE_KEY;
+                        headers.Authorization = `Bearer ${SUPABASE_KEY}`;
+                    }
+                    const res = await fetch(`${RESOLVER_MAPS_URL}${sep}url=${encodeURIComponent(rawUrl)}`, {
+                        method: 'GET',
+                        cache: 'no-store',
+                        headers
+                    });
+                    const data = await res.json().catch(() => null);
+                    if (res.ok && data) {
+                        const urlFinal = data.url_final || data.url || rawUrl;
+                        const coordsData = (Number.isFinite(data.lat) && Number.isFinite(data.lng))
+                            ? { lat: data.lat, lng: data.lng }
+                            : extraerLatLngDeTexto(urlFinal);
+                        if (coordsData) {
+                            return { lat: coordsData.lat, lng: coordsData.lng, urlFinal };
+                        }
+                    }
+                } catch (_) {}
+            }
+
+            if (esEnlaceCortoMaps(rawUrl)) {
+                try {
+                    const controller = new AbortController();
+                    const timer = setTimeout(() => controller.abort(), 5000);
+                    const res = await fetch(rawUrl, {
+                        method: 'GET',
+                        redirect: 'follow',
+                        cache: 'no-store',
+                        signal: controller.signal
+                    }).finally(() => clearTimeout(timer));
+
+                    const urlFinal = res.url || rawUrl;
+                    let coords = extraerLatLngDeTexto(urlFinal);
+                    if (!coords) {
+                        const html = await res.text().catch(() => "");
+                        const extraida = extraerUrlDesdeHtmlRedireccion(html, urlFinal);
+                        if (extraida) {
+                            coords = extraerLatLngDeTexto(extraida);
+                            return coords ? { lat: coords.lat, lng: coords.lng, urlFinal: extraida } : null;
+                        }
+                    }
+                    if (coords) return { lat: coords.lat, lng: coords.lng, urlFinal };
+                } catch (_) {}
+            }
+
             return null;
         }
         window.resolverEnlaceMapsServidor = resolverEnlaceMapsServidor;
@@ -1039,18 +1103,31 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
 
             let ultimoCoordsBuscado = "";
             const intentarAutocompletarNombre = async () => {
-                const rawEnlace = (inputEnlace.value || "").trim();
+                let rawEnlace = (inputEnlace.value || "").trim();
                 const rawCoords = (inputCoords.value || "").trim();
                 const resuelto = resolverEnlaceCompartidoTexto(rawEnlace);
+                if (resuelto?.url) rawEnlace = resuelto.url;
+
                 let coords = extraerLatLngDeTexto(rawCoords)
                     || (resuelto && Number.isFinite(resuelto.lat) && Number.isFinite(resuelto.lng) ? { lat: resuelto.lat, lng: resuelto.lng } : null)
                     || extraerLatLngDeTexto(rawEnlace);
 
                 if (!coords && /^https?:\/\//i.test(rawEnlace)) {
                     msgEl.classList.remove('error');
-                    msgEl.textContent = "Resolviendo enlace corto...";
+                    msgEl.textContent = esEnlaceCortoMaps(rawEnlace)
+                        ? "Resolviendo enlace corto (servidor + navegador)..."
+                        : "Resolviendo enlace...";
                     const remoto = await resolverEnlaceMapsServidor(rawEnlace);
-                    if (remoto) coords = { lat: remoto.lat, lng: remoto.lng };
+                    if (remoto) {
+                        coords = { lat: remoto.lat, lng: remoto.lng };
+                        if (remoto.urlFinal && remoto.urlFinal !== rawEnlace) {
+                            inputEnlace.value = remoto.urlFinal;
+                        }
+                    } else if (esEnlaceCortoMaps(rawEnlace)) {
+                        msgEl.textContent = "No se pudo resolver en red; abriendo en navegador para copiar URL final.";
+                        window.open(rawEnlace, "_blank", "noopener,noreferrer");
+                        return;
+                    }
                 }
 
                 if (!coords) return;
@@ -1218,6 +1295,66 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
                 }
             };
         }
+
+        (function configurarBotonAddBarPulsacionLarga() {
+            const btn = document.getElementById('btn-add-bar-bottom');
+            if (!btn) return;
+
+            let timer = null;
+            let startX = 0;
+            let startY = 0;
+            let desbloqueado = false;
+            let completadoEnGesto = false;
+
+            const cancelar = () => {
+                if (timer !== null) {
+                    clearTimeout(timer);
+                    timer = null;
+                }
+            };
+
+            const iniciar = (e) => {
+                if (desbloqueado) return;
+                cancelar();
+                completadoEnGesto = false;
+                const punto = e.touches && e.touches[0] ? e.touches[0] : e;
+                startX = punto.clientX;
+                startY = punto.clientY;
+                timer = setTimeout(() => {
+                    timer = null;
+                    desbloqueado = true;
+                    completadoEnGesto = true;
+                    btn.classList.remove('bloqueado');
+                    btn.setAttribute('aria-disabled', 'false');
+                    abrirModalNuevoBarManual();
+                }, DURACION_PULSACION_ADD_BAR_MS);
+            };
+
+            const comprobarMovimiento = (e) => {
+                if (timer === null || !e.touches || !e.touches[0]) return;
+                const dx = e.touches[0].clientX - startX;
+                const dy = e.touches[0].clientY - startY;
+                if (Math.hypot(dx, dy) > TOLERANCIA_MOVIMIENTO_HOLD_PX) cancelar();
+            };
+
+            btn.addEventListener('mousedown', iniciar);
+            btn.addEventListener('touchstart', iniciar, { passive: true });
+            btn.addEventListener('touchmove', comprobarMovimiento, { passive: true });
+            ['mouseup', 'mouseleave', 'touchend', 'touchcancel'].forEach(ev => {
+                btn.addEventListener(ev, cancelar, { passive: true });
+            });
+
+            btn.addEventListener('click', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                if (completadoEnGesto) {
+                    completadoEnGesto = false;
+                    return;
+                }
+                if (!desbloqueado) return;
+                abrirModalNuevoBarManual();
+            });
+        })();
 
         function limpiarSeleccionAnterior() {
             if (vueloPendienteHandler) { map.off('moveend', vueloPendienteHandler); vueloPendienteHandler = null; }
