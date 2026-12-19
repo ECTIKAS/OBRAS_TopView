@@ -231,7 +231,9 @@
         }
         .modal-bar-card {
             width: 100%;
-            max-width: 360px;
+            max-width: 460px;
+            max-height: 92vh;
+            overflow-y: auto;
             background: #1b1e2b;
             color: #ffffff;
             border: 1px solid rgba(255, 255, 255, 0.32);
@@ -255,6 +257,7 @@
             display: flex;
             gap: 6px;
             align-items: center;
+            flex-wrap: wrap;
         }
         .modal-bar-mini-btn {
             padding: 8px 10px;
@@ -266,6 +269,36 @@
             font-weight: bold;
             cursor: pointer;
             white-space: nowrap;
+        }
+        .modal-bar-url-bar {
+            display: flex;
+            gap: 6px;
+            align-items: center;
+            background: rgba(10, 12, 18, 0.95);
+            border: 1px solid rgba(255, 255, 255, 0.25);
+            border-radius: 8px;
+            padding: 6px 8px;
+            font-size: 11px;
+            color: #cbd5e1;
+            word-break: break-all;
+        }
+        .modal-bar-iframe-box {
+            display: none;
+            flex-direction: column;
+            gap: 6px;
+            border: 1px solid rgba(255, 255, 255, 0.28);
+            border-radius: 10px;
+            overflow: hidden;
+            background: #0f121b;
+        }
+        .modal-bar-iframe-box.show {
+            display: flex;
+        }
+        .modal-bar-iframe {
+            width: 100%;
+            height: 240px;
+            border: 0;
+            background: #ffffff;
         }
         .modal-bar-field {
             display: flex;
@@ -862,7 +895,6 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
         window.resolverEnlaceMapsServidor = resolverEnlaceMapsServidor;
 
         function obtenerCoordsContextoActual() {
-            // 1. Marcador de obra seleccionada
             if (obraSeleccionadaId && datosUbicacionesMenu[obraSeleccionadaId]) {
                 const obra = datosUbicacionesMenu[obraSeleccionadaId];
                 const latLng = obra.marker?.getLatLng?.();
@@ -873,7 +905,6 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
                 }
             }
 
-            // 2. Marcador de bar seleccionado
             if (barSeleccionadoKey) {
                 const bar = baresItems.find(b => b.keyBar === barSeleccionadoKey);
                 if (bar) {
@@ -886,12 +917,10 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
                 }
             }
 
-            // 3. Ubicación GPS activa del usuario
             if (ubicacionActiva && ultimaCoordsUsuario && Number.isFinite(ultimaCoordsUsuario.lat) && Number.isFinite(ultimaCoordsUsuario.lng)) {
                 return { lat: ultimaCoordsUsuario.lat, lng: ultimaCoordsUsuario.lng, origen: "Mi Ubicación GPS" };
             }
 
-            // 4. Centro actual del mapa
             if (map && map.getCenter) {
                 const c = map.getCenter();
                 if (Number.isFinite(c.lat) && Number.isFinite(c.lng)) {
@@ -904,14 +933,29 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
         function construirUrlGoogleMapsWeb() {
             const ctx = obtenerCoordsContextoActual();
             if (ctx) {
-                return `https://www.google.com/maps/@${ctx.lat.toFixed(6)},${ctx.lng.toFixed(6)},19z`;
+                return `https://www.google.com/maps/@${ctx.lat.toFixed(6)},${ctx.lng.toFixed(6)},19z?entry=ttu`;
             }
-            return "https://www.google.com/maps";
+            return "https://www.google.com/maps?entry=ttu";
         }
 
-        function abrirGoogleMapsWebParaCopiar() {
+        function construirUrlGoogleMapsIframe() {
+            const ctx = obtenerCoordsContextoActual();
+            if (ctx) {
+                return `https://www.google.com/maps?q=${ctx.lat.toFixed(6)},${ctx.lng.toFixed(6)}&z=19&output=embed`;
+            }
+            return "https://www.google.com/maps?output=embed";
+        }
+
+        function intentarAbrirGoogleMapsWebEnAndroid() {
             const urlMaps = construirUrlGoogleMapsWeb();
-            window.open(urlMaps, "_blank", "noopener,noreferrer");
+            let abierta = false;
+            try {
+                const win = window.open(urlMaps, "_blank", "noopener,noreferrer");
+                abierta = Boolean(win && !win.closed);
+            } catch (_) {
+                abierta = false;
+            }
+            return { urlMaps, abierta };
         }
 
         function calcularDistanciaMetros(lat1, lng1, lat2, lng2) {
@@ -978,7 +1022,8 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
             if (existente) existente.remove();
 
             const ctxInicial = obtenerCoordsContextoActual();
-            abrirGoogleMapsWebParaCopiar();
+            const intentoWeb = intentarAbrirGoogleMapsWebEnAndroid();
+            const urlEmbedInicial = construirUrlGoogleMapsIframe();
 
             const overlay = document.createElement('div');
             overlay.id = 'modal-nuevo-bar-overlay';
@@ -986,12 +1031,21 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
             overlay.innerHTML = `
                 <div class="modal-bar-card" role="dialog" aria-modal="true">
                     <div class="modal-bar-title">🍺 Añadir BAR NUEVO</div>
+                    <div class="modal-bar-url-bar">
+                        <span>URL:</span>
+                        <span id="visor-url-actual">${escapeHtml(intentoWeb.urlMaps)}</span>
+                    </div>
+                    <div class="modal-bar-row-btn">
+                        <button id="btn-abrir-gmaps-web" type="button" class="modal-bar-mini-btn">Abrir Web</button>
+                        <button id="btn-toggle-iframe" type="button" class="modal-bar-mini-btn">Visor Iframe</button>
+                        <button id="btn-usar-url-visor" type="button" class="modal-bar-mini-btn">Usar URL visor</button>
+                    </div>
+                    <div id="box-iframe-bar" class="modal-bar-iframe-box ${intentoWeb.abierta ? '' : 'show'}">
+                        <iframe id="iframe-maps-bar" class="modal-bar-iframe" src="${escapeHtml(urlEmbedInicial)}" referrerpolicy="no-referrer-when-downgrade" loading="lazy"></iframe>
+                    </div>
                     <label class="modal-bar-field">
                         ENLACE DE GOOGLE MAPS WEB (con coordenadas)
-                        <div class="modal-bar-row-btn">
-                            <input id="input-enlace-bar" class="modal-bar-input" type="text" placeholder="Pega aquí la URL de Google Maps..." autocomplete="off" />
-                            <button id="btn-abrir-gmaps-web" type="button" class="modal-bar-mini-btn">Maps Web</button>
-                        </div>
+                        <input id="input-enlace-bar" class="modal-bar-input" type="text" value="${escapeHtml(intentoWeb.urlMaps)}" placeholder="Pega aquí la URL de Google Maps..." autocomplete="off" />
                     </label>
                     <label class="modal-bar-field">
                         COORDENADAS (opcional si el enlace ya las trae)
@@ -1009,7 +1063,7 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
                         NOTAS
                         <textarea id="input-notas-bar" class="modal-bar-textarea" placeholder="Notas o comentarios"></textarea>
                     </label>
-                    <div id="modal-bar-msg" class="modal-bar-msg">Maps Web abierto en ${escapeHtml(ctxInicial ? ctxInicial.origen : "el mapa")}. Copia la URL con coordenadas y pégala aquí.</div>
+                    <div id="modal-bar-msg" class="modal-bar-msg">${intentoWeb.abierta ? `Web abierta en ${escapeHtml(ctxInicial ? ctxInicial.origen : "el mapa")}.` : `No se confirmó pestaña web; se cargó el visor iframe en ${escapeHtml(ctxInicial ? ctxInicial.origen : "el mapa")}.`}</div>
                     <div class="modal-bar-actions">
                         <button id="btn-cancelar-bar" type="button" class="modal-bar-btn cancelar">Cancelar</button>
                         <button id="btn-guardar-bar" type="button" class="modal-bar-btn guardar">Guardar Bar</button>
@@ -1018,6 +1072,9 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
             `;
             document.body.appendChild(overlay);
 
+            const visorUrlEl = overlay.querySelector('#visor-url-actual');
+            const boxIframe = overlay.querySelector('#box-iframe-bar');
+            const iframeEl = overlay.querySelector('#iframe-maps-bar');
             const inputEnlace = overlay.querySelector('#input-enlace-bar');
             const inputCoords = overlay.querySelector('#input-coords-bar');
             const inputNombre = overlay.querySelector('#input-nombre-bar');
@@ -1029,6 +1086,7 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
             const intentarAutocompletarNombre = async () => {
                 const rawEnlace = (inputEnlace.value || "").trim();
                 const rawCoords = (inputCoords.value || "").trim();
+                if (rawEnlace && visorUrlEl) visorUrlEl.textContent = rawEnlace;
                 const resuelto = resolverEnlaceCompartidoTexto(rawEnlace);
                 let coords = extraerLatLngDeTexto(rawCoords)
                     || (resuelto && Number.isFinite(resuelto.lat) && Number.isFinite(resuelto.lng) ? { lat: resuelto.lat, lng: resuelto.lng } : null)
@@ -1062,7 +1120,34 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
             inputEnlace.addEventListener('paste', () => setTimeout(intentarAutocompletarNombre, 80));
             inputCoords.addEventListener('change', intentarAutocompletarNombre);
 
-            overlay.querySelector('#btn-abrir-gmaps-web').onclick = abrirGoogleMapsWebParaCopiar;
+            overlay.querySelector('#btn-abrir-gmaps-web').onclick = () => {
+                const res = intentarAbrirGoogleMapsWebEnAndroid();
+                if (visorUrlEl) visorUrlEl.textContent = res.urlMaps;
+                inputEnlace.value = res.urlMaps;
+                if (!res.abierta) {
+                    boxIframe.classList.add('show');
+                    iframeEl.src = construirUrlGoogleMapsIframe();
+                    msgEl.textContent = "Pestaña bloqueada o interceptada: revisa el visor iframe o pega la URL.";
+                }
+            };
+
+            overlay.querySelector('#btn-toggle-iframe').onclick = () => {
+                boxIframe.classList.toggle('show');
+                if (boxIframe.classList.contains('show') && !iframeEl.getAttribute('src')) {
+                    iframeEl.src = construirUrlGoogleMapsIframe();
+                }
+            };
+
+            overlay.querySelector('#btn-usar-url-visor').onclick = () => {
+                let urlVisor = construirUrlGoogleMapsWeb();
+                try {
+                    const hrefIframe = iframeEl.contentWindow?.location?.href;
+                    if (hrefIframe && hrefIframe !== "about:blank") urlVisor = hrefIframe;
+                } catch (_) {}
+                inputEnlace.value = urlVisor;
+                if (visorUrlEl) visorUrlEl.textContent = urlVisor;
+                intentarAutocompletarNombre();
+            };
 
             setTimeout(() => inputEnlace && inputEnlace.focus(), 60);
             overlay.querySelector('#btn-cancelar-bar').onclick = () => overlay.remove();
