@@ -216,9 +216,9 @@
         }
         .modal-bar-card {
             width: 100%;
-            max-width: 350px;
-            max-height: 88vh;
-            max-height: 88dvh;
+            max-width: 360px;
+            max-height: 90vh;
+            max-height: 90dvh;
             overflow-y: auto;
             background: #1b1e2b;
             color: #ffffff;
@@ -233,9 +233,25 @@
         }
         .modal-bar-title { font-size: 14px; font-weight: bold; margin: 0; display: flex; align-items: center; gap: 6px; }
         .modal-bar-field { display: flex; flex-direction: column; gap: 2px; font-size: 11px; font-weight: bold; }
+        .modal-bar-row { display: flex; gap: 6px; align-items: center; }
+        .modal-bar-mini-btn {
+            padding: 5px 8px;
+            border-radius: 7px;
+            border: 1px solid rgba(255, 255, 255, 0.45);
+            background: #2b5797;
+            color: #ffffff;
+            font-size: 11px;
+            font-weight: bold;
+            cursor: pointer;
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
+        .modal-bar-mini-btn.secundario { background: #0f172a; }
         .modal-bar-input,
         .modal-bar-textarea {
             width: 100%;
+            min-width: 0;
+            flex: 1 1 auto;
             box-sizing: border-box;
             background: rgba(12, 14, 22, 0.92);
             color: #ffffff;
@@ -255,7 +271,7 @@
             border-radius: 8px;
             padding: 5px;
         }
-        .visor-satelite-map { width: 100%; height: 105px; border-radius: 6px; overflow: hidden; background: #0f1320; }
+        .visor-satelite-map { width: 100%; height: 115px; border-radius: 6px; overflow: hidden; background: #0f1320; }
         .minimapa-bar-label {
             background: rgba(15, 18, 28, 0.92) !important;
             border: 1px solid #ffffff !important;
@@ -288,7 +304,7 @@
         .modal-bar-btn { flex: 1; padding: 8px 10px; border-radius: 20px; border: 1.5px solid #ffffff; font-weight: bold; font-size: 12px; cursor: pointer; }
         .modal-bar-btn.guardar { background: #2b5797; color: #ffffff; }
         .modal-bar-btn.cancelar { background: #000000; color: #ffffff; }
-        .modal-bar-msg { font-size: 11px; color: #93c5fd; min-height: 14px; line-height: 1.25; }
+        .modal-bar-msg { font-size: 11px; color: #93c5fd; min-height: 14px; line-height: 1.25; word-break: break-word; }
         .modal-bar-msg.error { color: #fca5a5; }
 
         .custom-pin { background: transparent; border: none; }
@@ -412,7 +428,7 @@
     <div id="pull-refresh-indicator">⬇️ Desliza para actualizar</div>
     <div id="custom-dropdown-container">
         <div class="dropdown-header" onclick="document.getElementById('custom-dropdown-list').classList.toggle('show')">
-            <span id="dropdown-title">📍 Seleccionar Obra...</span><small>▼</small>
+            <span id="dropdown-title">⏳ Cargando obras...</span><small>▼</small>
         </div>
         <ul id="custom-dropdown-list" class="dropdown-list"></ul>
     </div>
@@ -420,7 +436,7 @@
     <div id="bares-bottom-bar">
         <div id="bares-dropdown-container">
             <div class="dropdown-header" onclick="document.getElementById('bares-dropdown-list').classList.toggle('show')">
-                <span id="bares-dropdown-title">🍺 Bares (0)...</span><small>▲</small>
+                <span id="bares-dropdown-title">🍺 Cargando bares...</span><small>▲</small>
             </div>
             <ul id="bares-dropdown-list" class="dropdown-list"></ul>
         </div>
@@ -723,17 +739,43 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
 
         function extraerLatLngDeTexto(texto) {
             if (!texto || typeof texto !== 'string') return null;
-            const m34 = [...texto.matchAll(/!3d(-?\d{1,2}(?:\.\d+)?)!4d(-?\d{1,3}(?:\.\d+)?)/g)];
-            if (m34.length > 0) return { lat: parseFloat(m34[m34.length - 1][1]), lng: parseFloat(m34[m34.length - 1][2]) };
-            for (const r of [/@(-?\d{1,2}(?:\.\d+)?),\s*(-?\d{1,3}(?:\.\d+)?)/, /[?&](?:q|query|ll)=(-?\d{1,2}(?:\.\d+)?),\s*(-?\d{1,3}(?:\.\d+)?)/]) {
-                const m = texto.match(r);
-                if (m) return { lat: parseFloat(m[1]), lng: parseFloat(m[2]) };
+            let limpio = texto.trim();
+            if (!limpio) return null;
+            for (let i = 0; i < 2; i++) {
+                try {
+                    const dec = decodeURIComponent(limpio);
+                    if (dec === limpio) break;
+                    limpio = dec;
+                } catch (_) { break; }
             }
-            if (!/^https?:\/\//i.test(texto.trim())) {
-                const mDir = texto.match(/^\s*(-?\d{1,2}(?:\.\d+)?)\s*[,;\s]+\s*(-?\d{1,3}(?:\.\d+)?)\s*$/);
-                if (mDir) return { lat: parseFloat(mDir[1]), lng: parseFloat(mDir[2]) };
+            const m34 = [...limpio.matchAll(/!3d(-?\d{1,2}(?:[.,]\d+)?)!4d(-?\d{1,3}(?:[.,]\d+)?)/g)];
+            if (m34.length > 0) return { lat: parseFloat(m34[m34.length - 1][1].replace(',', '.')), lng: parseFloat(m34[m34.length - 1][2].replace(',', '.')) };
+            for (const r of [
+                /@(-?\d{1,2}(?:[.,]\d+)?),\s*(-?\d{1,3}(?:[.,]\d+)?)/,
+                /[?&](?:q|query|ll|center)=(-?\d{1,2}(?:[.,]\d+)?)\s*[,+]\s*(-?\d{1,3}(?:[.,]\d+)?)/i
+            ]) {
+                const m = limpio.match(r);
+                if (m) return { lat: parseFloat(m[1].replace(',', '.')), lng: parseFloat(m[2].replace(',', '.')) };
+            }
+            if (!/^https?:\/\//i.test(limpio)) {
+                const mDir = limpio.match(/^\s*(-?\d{1,2}(?:[.,]\d+)?)\s*[,;\s]+\s*(-?\d{1,3}(?:[.,]\d+)?)\s*$/);
+                if (mDir) return { lat: parseFloat(mDir[1].replace(',', '.')), lng: parseFloat(mDir[2].replace(',', '.')) };
             }
             return null;
+        }
+
+        function extraerUrlMapsDeTexto(texto) {
+            if (!texto || typeof texto !== 'string') return "";
+            const m = texto.match(/https?:\/\/(?:maps\.app\.goo\.gl|goo\.gl\/maps|(?:www\.)?google\.[a-z.]+\/maps)[^\s"'<>)]*/i);
+            return m ? m[0].replace(/[),.;]+$/, "") : "";
+        }
+
+        function normalizarUrlNavegador(rawUrl) {
+            const t = (rawUrl || "").trim();
+            if (!t) return "";
+            if (/^https?:\/\//i.test(t)) return t;
+            if (/^[a-z0-9.-]+\.[a-z]{2,}(\/|$)/i.test(t)) return `https://${t}`;
+            return "";
         }
 
         function extraerNombreDesdeUrlMaps(rawUrl) {
@@ -753,39 +795,68 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
 
         async function resolverEnlaceMapsVercel(rawUrl) {
             const url = (rawUrl || "").trim();
-            if (!url) return null;
+            if (!url) return { ok: false, error: "URL vacía", urlFinal: "" };
+
+            const localCoords = extraerLatLngDeTexto(url);
 
             if (RESOLVER_MAPS_URL) {
                 try {
+                    const controller = new AbortController();
+                    const timer = setTimeout(() => controller.abort(), 12000);
                     const res = await fetch(RESOLVER_MAPS_URL, {
                         method: "POST",
-                        headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({ url })
-                    });
+                        body: JSON.stringify({ url }),
+                        signal: controller.signal
+                    }).finally(() => clearTimeout(timer));
+
                     const data = await res.json().catch(() => null);
-                    if (res.ok && data?.ok && Number.isFinite(data.lat) && Number.isFinite(data.lng)) {
+                    const urlFinal = (data?.url_final || url).trim();
+
+                    if (res.ok && data?.ok && Number.isFinite(Number(data.lat)) && Number.isFinite(Number(data.lng))) {
                         return {
+                            ok: true,
                             lat: Number(data.lat),
                             lng: Number(data.lng),
-                            urlFinal: data.url_final || url,
-                            nombre: (data.nombre || extraerNombreDesdeUrlMaps(data.url_final || url) || "").trim(),
+                            urlFinal,
+                            nombre: (data.nombre || extraerNombreDesdeUrlMaps(urlFinal) || "").trim(),
                             zona: (data.zona || "").trim()
                         };
                     }
-                } catch (_) {}
+
+                    const coordsFinal = extraerLatLngDeTexto(urlFinal) || localCoords;
+                    if (coordsFinal) {
+                        return {
+                            ok: true,
+                            lat: coordsFinal.lat,
+                            lng: coordsFinal.lng,
+                            urlFinal,
+                            nombre: (data?.nombre || extraerNombreDesdeUrlMaps(urlFinal) || "").trim(),
+                            zona: (data?.zona || "").trim()
+                        };
+                    }
+
+                    return {
+                        ok: false,
+                        urlFinal,
+                        error: data?.error || `Vercel sin coordenadas (HTTP ${res.status})`
+                    };
+                } catch (err) {
+                    if (localCoords) {
+                        return { ok: true, lat: localCoords.lat, lng: localCoords.lng, urlFinal: url, nombre: extraerNombreDesdeUrlMaps(url), zona: "" };
+                    }
+                    const razon = err?.name === "AbortError" ? "Tiempo de espera agotado" : (err?.message || "Error de red/CORS");
+                    return {
+                        ok: false,
+                        urlFinal: url,
+                        error: `Vercel no accesible (${razon}). Revisa el despliegue o pega coordenadas.`
+                    };
+                }
             }
 
-            const localCoords = extraerLatLngDeTexto(url);
             if (localCoords) {
-                return {
-                    lat: localCoords.lat,
-                    lng: localCoords.lng,
-                    urlFinal: url,
-                    nombre: extraerNombreDesdeUrlMaps(url),
-                    zona: ""
-                };
+                return { ok: true, lat: localCoords.lat, lng: localCoords.lng, urlFinal: url, nombre: extraerNombreDesdeUrlMaps(url), zona: "" };
             }
-            return null;
+            return { ok: false, urlFinal: url, error: "Sin coordenadas en el enlace" };
         }
 
         function obtenerCoordsContextoActual() {
@@ -861,7 +932,15 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
                     <div class="modal-bar-title">🍺 Añadir BAR NUEVO</div>
                     <label class="modal-bar-field">
                         ENLACE DE GOOGLE MAPS
-                        <input id="input-enlace-bar" class="modal-bar-input" type="text" value="${escapeHtml(valorInicial)}" placeholder="Pega aquí el enlace de Google Maps..." autocomplete="off" />
+                        <input id="input-enlace-bar" class="modal-bar-input" type="text" value="${escapeHtml(valorInicial)}" placeholder="Pega o escribe el enlace..." autocomplete="off" />
+                    </label>
+                    <label class="modal-bar-field">
+                        NAVEGADOR
+                        <div class="modal-bar-row">
+                            <input id="input-navegador-bar" class="modal-bar-input" type="text" value="${escapeHtml(valorInicial || urlMaps)}" placeholder="https://..." autocomplete="off" />
+                            <button id="btn-abrir-navegador-bar" type="button" class="modal-bar-mini-btn secundario">Abrir</button>
+                            <button id="btn-resolver-navegador-bar" type="button" class="modal-bar-mini-btn">Resolver</button>
+                        </div>
                     </label>
                     <div class="visor-satelite-box">
                         <div id="visor-satelite-bar" class="visor-satelite-map"></div>
@@ -869,21 +948,21 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
                     </div>
                     <label class="modal-bar-field">
                         COORDENADAS
-                        <input id="input-coords-bar" class="modal-bar-input" type="text" placeholder="Automáticas al pegar el enlace" autocomplete="off" />
+                        <input id="input-coords-bar" class="modal-bar-input" type="text" placeholder="Automáticas al resolver" autocomplete="off" />
                     </label>
                     <label class="modal-bar-field">
                         NOMBRE DEL BAR
-                        <input id="input-nombre-bar" class="modal-bar-input" type="text" placeholder="Automático desde Vercel" autocomplete="off" />
+                        <input id="input-nombre-bar" class="modal-bar-input" type="text" placeholder="Nombre del bar" autocomplete="off" />
                     </label>
                     <label class="modal-bar-field">
                         ZONA
-                        <input id="input-zona-bar" class="modal-bar-input" type="text" placeholder="Automática desde Vercel" autocomplete="off" />
+                        <input id="input-zona-bar" class="modal-bar-input" type="text" placeholder="Zona" autocomplete="off" />
                     </label>
                     <label class="modal-bar-field">
                         NOTAS
                         <textarea id="input-notas-bar" class="modal-bar-textarea" placeholder="Notas opcionales"></textarea>
                     </label>
-                    <div id="modal-bar-msg" class="modal-bar-msg">Pega el enlace y se resolverá automáticamente.</div>
+                    <div id="modal-bar-msg" class="modal-bar-msg">Pega el enlace y pulsa Resolver, o pulsa Abrir para verlo en Google Maps.</div>
                     <div class="modal-bar-actions">
                         <button id="btn-cancelar-bar" type="button" class="modal-bar-btn cancelar">Cancelar</button>
                         <button id="btn-guardar-bar" type="button" class="modal-bar-btn guardar">Guardar Bar</button>
@@ -893,6 +972,9 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
             document.body.appendChild(overlay);
 
             const inputEnlace = overlay.querySelector('#input-enlace-bar');
+            const inputNavegador = overlay.querySelector('#input-navegador-bar');
+            const btnAbrirNavegador = overlay.querySelector('#btn-abrir-navegador-bar');
+            const btnResolverNavegador = overlay.querySelector('#btn-resolver-navegador-bar');
             const inputCoords = overlay.querySelector('#input-coords-bar');
             const inputNombre = overlay.querySelector('#input-nombre-bar');
             const inputZona = overlay.querySelector('#input-zona-bar');
@@ -910,51 +992,73 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
             miniMarker.bindTooltip('Nuevo bar', { permanent: true, direction: 'right', className: 'minimapa-bar-label' });
             setTimeout(() => miniMap.invalidateSize(), 80);
 
-            const actualizarEtiquetaMinimapa = () => {
-                const nombreActual = (inputNombre.value || "").trim() || "Nuevo bar";
-                miniMarker.setTooltipContent(nombreActual);
-            };
-
             const actualizarVisor = (lat, lng) => {
                 coordsBox.textContent = `Lat: ${lat.toFixed(6)} | Lng: ${lng.toFixed(6)}`;
                 inputCoords.value = `${lat.toFixed(6)}, ${lng.toFixed(6)}`;
                 miniMap.setView([lat, lng], 19, { animate: false });
                 miniMarker.setLatLng([lat, lng]);
-                actualizarEtiquetaMinimapa();
+                miniMarker.setTooltipContent((inputNombre.value || "").trim() || "Nuevo bar");
             };
 
-            let ultimoResuelto = "";
-            let debounceTimer = null;
-
-            const resolverYAutocompletar = async (forzar = false) => {
-                const raw = (inputEnlace.value || "").trim();
-                if (!raw || !/^https?:\/\//i.test(raw)) return;
-                if (!forzar && raw === ultimoResuelto) return;
-                msgEl.classList.remove('error');
-                msgEl.textContent = "Resolviendo enlace...";
-                const res = await resolverEnlaceMapsVercel(raw);
-                if (!res) {
+            const resolverDesdeInput = async (rawInput) => {
+                const url = normalizarUrlNavegador(extraerUrlMapsDeTexto(rawInput) || rawInput);
+                if (!url) {
                     msgEl.classList.add('error');
-                    msgEl.textContent = "No se pudo resolver el enlace.";
+                    msgEl.textContent = "Introduce una URL válida.";
                     return;
                 }
-                ultimoResuelto = raw;
+                inputNavegador.value = url;
+                inputEnlace.value = url;
+                msgEl.classList.remove('error');
+                msgEl.textContent = "Resolviendo en Vercel...";
+
+                const res = await resolverEnlaceMapsVercel(url);
+                if (!res.ok) {
+                    msgEl.classList.add('error');
+                    msgEl.textContent = res.error || "No se pudo resolver el enlace.";
+                    if (res.urlFinal && res.urlFinal !== url) inputEnlace.value = res.urlFinal;
+                    return;
+                }
+
+                if (res.urlFinal) {
+                    inputEnlace.value = res.urlFinal;
+                    inputNavegador.value = res.urlFinal;
+                }
                 if (res.nombre) inputNombre.value = res.nombre;
                 if (res.zona) inputZona.value = res.zona;
                 actualizarVisor(res.lat, res.lng);
-                msgEl.textContent = `${inputNombre.value || "Bar"}${inputZona.value ? ` · ${inputZona.value}` : ""}`;
+                msgEl.classList.remove('error');
+                msgEl.textContent = `Resuelto: ${inputNombre.value || "Bar"}${inputZona.value ? ` · ${inputZona.value}` : ""}`;
             };
 
-            const programarResolucion = () => {
-                clearTimeout(debounceTimer);
-                debounceTimer = setTimeout(() => resolverYAutocompletar(false), 350);
-            };
+            btnAbrirNavegador.addEventListener('click', () => {
+                const url = normalizarUrlNavegador(extraerUrlMapsDeTexto(inputNavegador.value) || inputNavegador.value);
+                if (!url) {
+                    msgEl.classList.add('error');
+                    msgEl.textContent = "Introduce una URL válida para abrir.";
+                    return;
+                }
+                window.open(url, "_blank", "noopener,noreferrer");
+            });
 
-            inputEnlace.addEventListener('input', programarResolucion);
-            inputEnlace.addEventListener('change', () => resolverYAutocompletar(false));
-            inputEnlace.addEventListener('paste', () => setTimeout(() => resolverYAutocompletar(true), 80));
-
-            inputNombre.addEventListener('input', actualizarEtiquetaMinimapa);
+            btnResolverNavegador.addEventListener('click', () => resolverDesdeInput(inputNavegador.value || inputEnlace.value));
+            inputNavegador.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') { e.preventDefault(); resolverDesdeInput(inputNavegador.value); }
+            });
+            inputEnlace.addEventListener('change', () => {
+                if (inputEnlace.value.trim()) inputNavegador.value = inputEnlace.value.trim();
+            });
+            inputEnlace.addEventListener('paste', () => {
+                setTimeout(() => {
+                    if (inputEnlace.value.trim()) {
+                        inputNavegador.value = inputEnlace.value.trim();
+                        resolverDesdeInput(inputEnlace.value);
+                    }
+                }, 80);
+            });
+            inputNombre.addEventListener('input', () => {
+                miniMarker.setTooltipContent((inputNombre.value || "").trim() || "Nuevo bar");
+            });
             inputCoords.addEventListener('change', () => {
                 const c = extraerLatLngDeTexto(inputCoords.value);
                 if (c && Number.isFinite(c.lat) && Number.isFinite(c.lng)) actualizarVisor(c.lat, c.lng);
@@ -962,16 +1066,14 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
 
             if (valorInicial) {
                 enlaceCompartidoPendiente = null;
-                setTimeout(() => resolverYAutocompletar(true), 120);
-            } else {
-                setTimeout(() => inputEnlace.focus(), 60);
+                setTimeout(() => resolverDesdeInput(valorInicial), 120);
             }
 
-            const cerrar = () => { clearTimeout(debounceTimer); miniMap.remove(); overlay.remove(); };
+            const cerrar = () => { miniMap.remove(); overlay.remove(); };
             overlay.querySelector('#btn-cancelar-bar').onclick = cerrar;
 
             overlay.querySelector('#btn-guardar-bar').onclick = async () => {
-                const enlace = (inputEnlace.value || urlMaps || "").trim();
+                const enlace = (inputEnlace.value || inputNavegador.value || urlMaps || "").trim();
                 const nombreBar = (inputNombre.value || "").trim();
                 const zona = (inputZona.value || "").trim();
                 const notas = (inputNotas.value || "").trim();
@@ -979,7 +1081,7 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
 
                 if (!nombreBar) {
                     msgEl.classList.add('error');
-                    msgEl.textContent = "Indica o espera el NOMBRE DEL BAR antes de guardar.";
+                    msgEl.textContent = "Indica el NOMBRE DEL BAR antes de guardar.";
                     return;
                 }
 
@@ -1467,85 +1569,138 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
             actualizarDesplegableBares();
         }
 
-        async function cargarDatosSupabase() {
+        async function fetchSupabaseTabla(tabla, headersSupa) {
+            const url = `${SUPABASE_URL}/rest/v1/${encodeURIComponent(tabla)}?select=*&limit=2000`;
+            const controller = new AbortController();
+            const timer = setTimeout(() => controller.abort(), 12000);
             try {
-                const headersSupa = { "apikey": SUPABASE_KEY, "Authorization": `Bearer ${SUPABASE_KEY}`, "Range-Unit": "items", "Range": "0-999" };
-                const [resResumen, resDetalle, resBares] = await Promise.all([
-                    fetch(`${SUPABASE_URL}/rest/v1/resumen_obras?select=*`, { cache: "no-store", headers: headersSupa }),
-                    fetch(`${SUPABASE_URL}/rest/v1/detalle_personal_obras?select=*`, { cache: "no-store", headers: headersSupa }),
-                    fetch(`${SUPABASE_URL}/rest/v1/${encodeURIComponent("BBDD_BARES")}?select=*`, { cache: "no-store", headers: headersSupa }).catch(() => null)
-                ]);
-                if (resBares?.ok) cargarBaresEnCapa(await resBares.json());
-                if (!resResumen.ok) return;
-                const listResumen = await resResumen.json();
-                const listDetalle = resDetalle.ok ? await resDetalle.json() : [];
-                const detalleMap = {};
-                for (const d of listDetalle) {
-                    const nom = obtenerCampo(d, "nombre_de_obra", "nombre_obra", "NOMBRE_OBRA", "NOMBRE DE OBRA");
-                    if (nom) detalleMap[nom] = d;
+                const res = await fetch(url, { cache: "no-store", headers: headersSupa, signal: controller.signal });
+                if (!res.ok) {
+                    const txt = await res.text().catch(() => "");
+                    throw new Error(`HTTP ${res.status}${txt ? `: ${txt.slice(0, 120)}` : ""}`);
                 }
-                const menuOpts = [];
-                obrasGroup.clearLayers();
-                for (const obra of listResumen) {
-                    const idObra = obtenerCampo(obra, "ID", "id");
-                    const nombreObra = obtenerCampo(obra, "NOMBRE_OBRA", "nombre_obra");
-                    const ubicacionObra = obtenerCampo(obra, "UBICACION", "ubicacion", "enlace_maps");
-                    const coordsObra = obtenerCampo(obra, "COORDENADAS OBRA", "coordenadas_obra");
-                    const gmlDxfObra = obtenerCampo(obra, "GML_DXF", "gml_dxf");
-                    const parcelaOk = esParcelaOkValor(obtenerCampo(obra, "PARCELA_OK", "PARCELA OK", "parcela_ok"));
-                    const coords = extraerLatLngDeTexto(coordsObra) || extraerLatLngDeTexto(ubicacionObra);
-                    if (!nombreObra || !coords) continue;
-                    const keyId = `obra_${idObra || nombreObra}_${Math.random().toString(36).substring(7)}`.replace(/[^a-zA-Z0-9_-]/g, "_");
-                    boundsGlobal.extend([coords.lat, coords.lng]);
-                    const det = detalleMap[nombreObra] || {};
-                    const kmlUrl = obtenerCampo(det, "kml", "KML") || `${GITHUB_BASE_RAW}/${encodeURIComponent(nombreObra)}/${encodeURIComponent(nombreObra)}_KML.kml`;
-                    const kmzUrl = obtenerCampo(det, "kmz", "KMZ") || `${GITHUB_BASE_RAW}/${encodeURIComponent(nombreObra)}/${encodeURIComponent(nombreObra)}_KMZ.kmz`;
-                    const dxfUrl = `${GITHUB_BASE_RAW}/${encodeURIComponent(nombreObra)}/${encodeURIComponent(nombreObra)}.dxf`;
-                    const gmlUrl = `${GITHUB_BASE_RAW}/${encodeURIComponent(nombreObra)}/${encodeURIComponent(nombreObra)}.gml`;
-                    const marker = L.marker([coords.lat, coords.lng], {
-                        icon: L.divIcon({ className: 'custom-pin', html: `<div class="pin-wrapper">${crearPinSvg("#2b5797", 20, 27)}<span class="map-label">${escapeHtml(nombreObra)}</span></div>`, iconSize: [20, 27], iconAnchor: [10, 27], popupAnchor: [0, -25] })
-                    }).bindPopup(`
-                        <div class="popup-card">
-                            <div class="popup-title">🏗️ ${escapeHtml(nombreObra)}</div>
-                            ${ubicacionObra ? `<a href="${escapeHtml(ubicacionObra)}" target="_blank" rel="noopener noreferrer" class="pill-btn">📍 UBICACIÓN</a>` : ''}
-                            <a href="javascript:void(0);" class="pill-btn btn-descargar-kmz">≡ BASES</a>
-                            <a href="javascript:void(0);" class="pill-btn btn-descargar-parcela">◇ PARCELA</a>
-                            <a href="javascript:void(0);" class="pill-btn btn-donde-comer">🍽️ DONDE COMER</a>
-                            <button type="button" class="btn-toggle-detalles" onclick="let el=document.getElementById('det_${keyId}');el.classList.toggle('show');this.innerText=el.classList.contains('show')?'▲ Ocultar datos':'📋 Ver todos los datos';">📋 Ver todos los datos</button>
-                            <div id="det_${keyId}" class="detalles-completos">
-                                <p><strong>ID:</strong> ${escapeHtml(idObra || "-")}</p>
-                                <p><strong>PARCELA_OK:</strong> ${parcelaOk ? "SI" : "NO"}</p>
-                                <p><strong>Notas:</strong> ${escapeHtml(obtenerCampo(det, "notas", "NOTAS") || "-")}</p>
-                            </div>
+                const data = await res.json();
+                return Array.isArray(data) ? data : [];
+            } finally {
+                clearTimeout(timer);
+            }
+        }
+
+        async function cargarDatosSupabase() {
+            const tituloObras = document.getElementById('dropdown-title');
+            const tituloBares = document.getElementById('bares-dropdown-title');
+
+            if (!SUPABASE_URL || !SUPABASE_KEY) {
+                if (tituloObras) tituloObras.innerText = '⚠️ Sin config Supabase';
+                if (tituloBares) tituloBares.innerText = '🍺 Bares (0)';
+                return;
+            }
+
+            const headersSupa = {
+                "apikey": SUPABASE_KEY,
+                "Authorization": `Bearer ${SUPABASE_KEY}`,
+                "Accept": "application/json"
+            };
+
+            const [resumenSettled, detalleSettled, baresSettled] = await Promise.allSettled([
+                fetchSupabaseTabla("resumen_obras", headersSupa),
+                fetchSupabaseTabla("detalle_personal_obras", headersSupa),
+                fetchSupabaseTabla("BBDD_BARES", headersSupa)
+            ]);
+
+            if (baresSettled.status === "fulfilled") {
+                cargarBaresEnCapa(baresSettled.value);
+            } else {
+                console.error("Error cargando BBDD_BARES:", baresSettled.reason);
+                if (tituloBares) tituloBares.innerText = '🍺 Bares (error)';
+            }
+
+            if (resumenSettled.status !== "fulfilled") {
+                console.error("Error cargando resumen_obras:", resumenSettled.reason);
+                if (tituloObras) tituloObras.innerText = '⚠️ Error Supabase';
+                return;
+            }
+
+            const listResumen = resumenSettled.value;
+            const listDetalle = detalleSettled.status === "fulfilled" ? detalleSettled.value : [];
+            if (detalleSettled.status !== "fulfilled") {
+                console.warn("Error cargando detalle_personal_obras:", detalleSettled.reason);
+            }
+
+            const detalleMap = {};
+            for (const d of listDetalle) {
+                const nom = obtenerCampo(d, "nombre_de_obra", "nombre_obra", "NOMBRE_OBRA", "NOMBRE DE OBRA");
+                if (nom) detalleMap[nom] = d;
+            }
+
+            const menuOpts = [];
+            obrasGroup.clearLayers();
+            for (const key in datosUbicacionesMenu) delete datosUbicacionesMenu[key];
+
+            for (const obra of listResumen) {
+                const idObra = obtenerCampo(obra, "ID", "id");
+                const nombreObra = obtenerCampo(obra, "NOMBRE_OBRA", "nombre_obra");
+                const ubicacionObra = obtenerCampo(obra, "UBICACION", "ubicacion", "enlace_maps");
+                const coordsObra = obtenerCampo(obra, "COORDENADAS OBRA", "coordenadas_obra");
+                const gmlDxfObra = obtenerCampo(obra, "GML_DXF", "gml_dxf");
+                const parcelaOk = esParcelaOkValor(obtenerCampo(obra, "PARCELA_OK", "PARCELA OK", "parcela_ok"));
+                const coords = extraerLatLngDeTexto(coordsObra) || extraerLatLngDeTexto(ubicacionObra);
+                if (!nombreObra || !coords) continue;
+                const keyId = `obra_${idObra || nombreObra}_${Math.random().toString(36).substring(7)}`.replace(/[^a-zA-Z0-9_-]/g, "_");
+                boundsGlobal.extend([coords.lat, coords.lng]);
+                const det = detalleMap[nombreObra] || {};
+                const kmlUrl = obtenerCampo(det, "kml", "KML") || `${GITHUB_BASE_RAW}/${encodeURIComponent(nombreObra)}/${encodeURIComponent(nombreObra)}_KML.kml`;
+                const kmzUrl = obtenerCampo(det, "kmz", "KMZ") || `${GITHUB_BASE_RAW}/${encodeURIComponent(nombreObra)}/${encodeURIComponent(nombreObra)}_KMZ.kmz`;
+                const dxfUrl = `${GITHUB_BASE_RAW}/${encodeURIComponent(nombreObra)}/${encodeURIComponent(nombreObra)}.dxf`;
+                const gmlUrl = `${GITHUB_BASE_RAW}/${encodeURIComponent(nombreObra)}/${encodeURIComponent(nombreObra)}.gml`;
+                const marker = L.marker([coords.lat, coords.lng], {
+                    icon: L.divIcon({ className: 'custom-pin', html: `<div class="pin-wrapper">${crearPinSvg("#2b5797", 20, 27)}<span class="map-label">${escapeHtml(nombreObra)}</span></div>`, iconSize: [20, 27], iconAnchor: [10, 27], popupAnchor: [0, -25] })
+                }).bindPopup(`
+                    <div class="popup-card">
+                        <div class="popup-title">🏗️ ${escapeHtml(nombreObra)}</div>
+                        ${ubicacionObra ? `<a href="${escapeHtml(ubicacionObra)}" target="_blank" rel="noopener noreferrer" class="pill-btn">📍 UBICACIÓN</a>` : ''}
+                        <a href="javascript:void(0);" class="pill-btn btn-descargar-kmz">≡ BASES</a>
+                        <a href="javascript:void(0);" class="pill-btn btn-descargar-parcela">◇ PARCELA</a>
+                        <a href="javascript:void(0);" class="pill-btn btn-donde-comer">🍽️ DONDE COMER</a>
+                        <button type="button" class="btn-toggle-detalles" onclick="let el=document.getElementById('det_${keyId}');el.classList.toggle('show');this.innerText=el.classList.contains('show')?'▲ Ocultar datos':'📋 Ver todos los datos';">📋 Ver todos los datos</button>
+                        <div id="det_${keyId}" class="detalles-completos">
+                            <p><strong>ID:</strong> ${escapeHtml(idObra || "-")}</p>
+                            <p><strong>PARCELA_OK:</strong> ${parcelaOk ? "SI" : "NO"}</p>
+                            <p><strong>Notas:</strong> ${escapeHtml(obtenerCampo(det, "notas", "NOTAS") || "-")}</p>
                         </div>
-                    `);
-                    marker.on('popupopen', (e) => {
-                        const n = e.popup?.getElement?.();
-                        if (!n) return;
-                        n.querySelector('.btn-descargar-kmz')?.addEventListener('click', () => descargarArchivo(kmzUrl, `${nombreObra}_KMZ.kmz`));
-                        n.querySelector('.btn-descargar-parcela')?.addEventListener('click', () => descargarParcelaCompleta(dxfUrl, gmlUrl, nombreObra));
-                        n.querySelector('.btn-donde-comer')?.addEventListener('click', () => abrirPopupOrigenDondeComer(keyId));
-                    });
-                    marker.on('popupclose', () => {
-                        if (obraSeleccionadaId === keyId) { setColorMarcadorObra(keyId, false); obraSeleccionadaId = null; marcarObraSeleccionadaEnDropdown(null); document.getElementById('dropdown-title').innerText = '📍 Seleccionar Obra...'; }
-                    });
-                    marker.on('click', () => viajarAObra(coords.lat, coords.lng, keyId, gmlDxfObra, nombreObra, kmlUrl));
-                    datosUbicacionesMenu[keyId] = { idObra, lat: coords.lat, lng: coords.lng, marker, gmlDxf: gmlDxfObra, nombre: nombreObra, kmlUrl, parcelaOk, keyId };
-                    obrasGroup.addLayer(marker);
-                    menuOpts.push({ keyId, nombre: nombreObra });
-                }
-                menuOpts.sort((a, b) => a.nombre.localeCompare(b.nombre, 'es', { sensitivity: 'base' }));
-                const lista = document.getElementById('custom-dropdown-list');
-                lista.innerHTML = "";
-                for (const o of menuOpts) {
-                    const li = document.createElement('li');
-                    li.id = `opt_${o.keyId}`; li.className = 'dropdown-item'; li.textContent = o.nombre;
-                    li.onclick = () => { const d = datosUbicacionesMenu[o.keyId]; if (d) viajarAObra(d.lat, d.lng, d.keyId, d.gmlDxf, d.nombre, d.kmlUrl); lista.classList.remove('show'); };
-                    lista.appendChild(li);
-                }
-                if (boundsGlobal.isValid()) map.fitBounds(boundsGlobal, { padding: [50, 50], animate: false });
-                actualizarVisibilidadEtiquetas();
-            } catch (e) { console.error("Error al conectar con Supabase:", e); }
+                    </div>
+                `);
+                marker.on('popupopen', (e) => {
+                    const n = e.popup?.getElement?.();
+                    if (!n) return;
+                    n.querySelector('.btn-descargar-kmz')?.addEventListener('click', () => descargarArchivo(kmzUrl, `${nombreObra}_KMZ.kmz`));
+                    n.querySelector('.btn-descargar-parcela')?.addEventListener('click', () => descargarParcelaCompleta(dxfUrl, gmlUrl, nombreObra));
+                    n.querySelector('.btn-donde-comer')?.addEventListener('click', () => abrirPopupOrigenDondeComer(keyId));
+                });
+                marker.on('popupclose', () => {
+                    if (obraSeleccionadaId === keyId) { setColorMarcadorObra(keyId, false); obraSeleccionadaId = null; marcarObraSeleccionadaEnDropdown(null); document.getElementById('dropdown-title').innerText = '📍 Seleccionar Obra...'; }
+                });
+                marker.on('click', () => viajarAObra(coords.lat, coords.lng, keyId, gmlDxfObra, nombreObra, kmlUrl));
+                datosUbicacionesMenu[keyId] = { idObra, lat: coords.lat, lng: coords.lng, marker, gmlDxf: gmlDxfObra, nombre: nombreObra, kmlUrl, parcelaOk, keyId };
+                obrasGroup.addLayer(marker);
+                menuOpts.push({ keyId, nombre: nombreObra });
+            }
+
+            menuOpts.sort((a, b) => a.nombre.localeCompare(b.nombre, 'es', { sensitivity: 'base' }));
+            const lista = document.getElementById('custom-dropdown-list');
+            lista.innerHTML = "";
+            for (const o of menuOpts) {
+                const li = document.createElement('li');
+                li.id = `opt_${o.keyId}`; li.className = 'dropdown-item'; li.textContent = o.nombre;
+                li.onclick = () => { const d = datosUbicacionesMenu[o.keyId]; if (d) viajarAObra(d.lat, d.lng, d.keyId, d.gmlDxf, d.nombre, d.kmlUrl); lista.classList.remove('show'); };
+                lista.appendChild(li);
+            }
+
+            if (tituloObras) {
+                tituloObras.innerText = menuOpts.length ? '📍 Seleccionar Obra...' : '📍 Sin obras (0)';
+            }
+            if (boundsGlobal.isValid()) map.fitBounds(boundsGlobal, { padding: [50, 50], animate: false });
+            actualizarVisibilidadEtiquetas();
         }
 
         async function refrescarVistaDesdeGesto() {
@@ -1588,11 +1743,12 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
 
         (async function iniciarApp() {
             procesarComparticionEntrante();
+            cargarDatosSupabase();
             cargarVersionSwDesdeGithub();
-            await limpiarCacheAlIniciar();
-            await comprobarActualizacionIndexGithub();
-            await cargarDatosSupabase();
-            if (enlaceCompartidoPendiente) abrirModalNuevoBar(enlaceCompartidoPendiente, false);
+            limpiarCacheAlIniciar().then(() => comprobarActualizacionIndexGithub()).catch(() => {});
+            if (enlaceCompartidoPendiente) {
+                setTimeout(() => abrirModalNuevoBar(enlaceCompartidoPendiente, false), 400);
+            }
         })();
 
         L.control.layers(
