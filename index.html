@@ -232,20 +232,6 @@
             box-sizing: border-box;
         }
         .modal-bar-title { font-size: 14px; font-weight: bold; margin: 0; display: flex; align-items: center; gap: 6px; }
-        .modal-bar-row-btn { display: flex; gap: 5px; align-items: center; flex-wrap: nowrap; }
-        .modal-bar-row-btn .modal-bar-input { flex: 1; min-width: 0; }
-        .modal-bar-mini-btn {
-            padding: 6px 8px;
-            border-radius: 7px;
-            border: 1px solid rgba(255, 255, 255, 0.45);
-            background: #2b5797;
-            color: #ffffff;
-            font-size: 11px;
-            font-weight: bold;
-            cursor: pointer;
-            white-space: nowrap;
-            flex-shrink: 0;
-        }
         .modal-bar-field { display: flex; flex-direction: column; gap: 2px; font-size: 11px; font-weight: bold; }
         .modal-bar-input,
         .modal-bar-textarea {
@@ -270,6 +256,17 @@
             padding: 5px;
         }
         .visor-satelite-map { width: 100%; height: 105px; border-radius: 6px; overflow: hidden; background: #0f1320; }
+        .minimapa-bar-label {
+            background: rgba(15, 18, 28, 0.92) !important;
+            border: 1px solid #ffffff !important;
+            color: #ffffff !important;
+            font-size: 11px !important;
+            font-weight: bold !important;
+            padding: 2px 6px !important;
+            border-radius: 5px !important;
+            white-space: nowrap;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5) !important;
+        }
         .coords-resueltas-bar {
             font-family: monospace;
             font-size: 11px;
@@ -309,9 +306,33 @@
         }
         #map.ocultar-etiquetas .map-label { display: none !important; }
 
-        #custom-dropdown-container { position: absolute; top: 10px; left: 60px; z-index: 1500; font-size: 14px; }
-        .dropdown-header { background: rgba(255, 255, 255, 0.95); padding: 10px 14px; border-radius: 8px; box-shadow: 0 2px 6px rgba(0,0,0,0.3); font-weight: bold; color: #1a1a2e; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 12px; border: 1px solid #b0b0b0; white-space: nowrap; font-size: 14px; }
-        .dropdown-list { display: none; position: absolute; top: 100%; left: 0; min-width: 100%; width: max-content; max-height: calc(100vh - 80px); overflow-y: auto; list-style: none; padding: 2px 0; margin: 4px 0 0 0; background: white; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.35); border: 1px solid #ccc; -webkit-overflow-scrolling: touch; z-index: 1501; }
+        #custom-dropdown-container { position: absolute; top: 10px; left: 60px; max-width: calc(100vw - 135px); z-index: 1500; font-size: 13px; }
+        .dropdown-header {
+            background: rgba(255, 255, 255, 0.95);
+            padding: 8px 12px;
+            border-radius: 8px;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+            font-weight: bold;
+            color: #1a1a2e;
+            cursor: pointer;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            border: 1px solid #b0b0b0;
+            font-size: 13px;
+            line-height: 1.2;
+        }
+        .dropdown-header span {
+            white-space: normal;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+            overflow-wrap: anywhere;
+            word-break: break-word;
+        }
+        .dropdown-list { display: none; position: absolute; top: 100%; left: 0; min-width: 100%; width: max-content; max-width: calc(100vw - 32px); max-height: calc(100vh - 80px); overflow-y: auto; list-style: none; padding: 2px 0; margin: 4px 0 0 0; background: white; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.35); border: 1px solid #ccc; -webkit-overflow-scrolling: touch; z-index: 1501; }
         .dropdown-list.show { display: block; }
         .dropdown-item { padding: 7px 14px; cursor: pointer; border-bottom: 1px solid #f0f0f0; color: #1a1a2e; font-weight: 600; font-size: 12.5px; line-height: 1.25; white-space: nowrap; }
         .dropdown-item:last-child { border-bottom: none; }
@@ -322,7 +343,7 @@
         #btn-zoom-todo { bottom: 20px; right: 15px; }
 
         #bares-bottom-bar { position: absolute; bottom: 20px; left: 15px; z-index: 1500; display: flex; align-items: center; gap: 8px; max-width: calc(100vw - 145px); }
-        #bares-dropdown-container { position: relative; font-size: 13px; min-width: 170px; max-width: 240px; }
+        #bares-dropdown-container { position: relative; font-size: 13px; min-width: 140px; max-width: 220px; flex: 1; }
         #bares-dropdown-list { top: auto; bottom: calc(100% + 6px); left: 0; margin: 0; max-height: 260px; }
         #btn-add-bar-bottom {
             width: 38px;
@@ -427,6 +448,7 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
         const DURACION_PULSACION_ADD_BAR_MS = 3000;
         const TOLERANCIA_MOVIMIENTO_HOLD_PX = 20;
         const DURACION_PULSACION_NOTAS_BAR_MS = 2000;
+        const COSTA_DEL_SOL_CENTER = { lat: 36.60, lng: -4.65, zoom: 11 };
 
         const _APP_ENV = (typeof window !== "undefined" && window.__TOPVIEW_CONFIG__) || {};
         const SUPABASE_URL = _APP_ENV.SUPABASE_URL || "";
@@ -676,7 +698,7 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
             if (!map.hasLayer(baresGroup)) map.addLayer(baresGroup);
             if (centrar && Number.isFinite(barItem.lat) && Number.isFinite(barItem.lng)) {
                 map.stop();
-                map.flyTo([barItem.lat, barItem.lng], 18.5, { duration: 1.2, easeLinearity: 0.2 });
+                map.flyTo([barItem.lat, barItem.lng], 18.75, { duration: 1.8, easeLinearity: 0.2 });
             }
             barItem.marker?.openPopup();
         }
@@ -780,13 +802,12 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
             return { lat: c.lat, lng: c.lng, origen: "Centro del mapa" };
         }
 
-        function construirUrlGoogleMapsWeb() {
-            const ctx = obtenerCoordsContextoActual();
-            return ctx ? `https://www.google.com/maps/@${ctx.lat.toFixed(6)},${ctx.lng.toFixed(6)},19z?entry=ttu` : "https://www.google.com/maps?entry=ttu";
+        function construirUrlGoogleMapsCostaDelSol() {
+            return `https://www.google.com/maps/@${COSTA_DEL_SOL_CENTER.lat.toFixed(6)},${COSTA_DEL_SOL_CENTER.lng.toFixed(6)},${COSTA_DEL_SOL_CENTER.zoom}z?entry=ttu`;
         }
 
-        function abrirGoogleMapsExterno() {
-            const urlMaps = construirUrlGoogleMapsWeb();
+        function abrirGoogleMapsCostaDelSol() {
+            const urlMaps = construirUrlGoogleMapsCostaDelSol();
             if (/Android/i.test(navigator.userAgent || "")) {
                 const sinEsquema = urlMaps.replace(/^https?:\/\//i, "");
                 const intentUrl = `intent://${sinEsquema}#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(urlMaps)};end`;
@@ -829,7 +850,7 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
         function abrirModalNuevoBar(enlaceInicial = "", abrirMaps = true) {
             document.getElementById('modal-nuevo-bar-overlay')?.remove();
             const ctx = obtenerCoordsContextoActual();
-            const urlMaps = abrirMaps ? abrirGoogleMapsExterno() : construirUrlGoogleMapsWeb();
+            const urlMaps = abrirMaps ? abrirGoogleMapsCostaDelSol() : construirUrlGoogleMapsCostaDelSol();
             const valorInicial = enlaceInicial || enlaceCompartidoPendiente || "";
 
             const overlay = document.createElement('div');
@@ -839,34 +860,30 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
                 <div class="modal-bar-card" role="dialog" aria-modal="true">
                     <div class="modal-bar-title">🍺 Añadir BAR NUEVO</div>
                     <label class="modal-bar-field">
-                        ENLACE DE GOOGLE MAPS (corto o largo)
-                        <div class="modal-bar-row-btn">
-                            <input id="input-enlace-bar" class="modal-bar-input" type="text" value="${escapeHtml(valorInicial)}" placeholder="Pega aquí el enlace de Google Maps..." autocomplete="off" />
-                            <button id="btn-resolver-vercel" type="button" class="modal-bar-mini-btn">Resolver</button>
-                            <button id="btn-reabrir-maps" type="button" class="modal-bar-mini-btn">Maps</button>
-                        </div>
+                        ENLACE DE GOOGLE MAPS
+                        <input id="input-enlace-bar" class="modal-bar-input" type="text" value="${escapeHtml(valorInicial)}" placeholder="Pega aquí el enlace de Google Maps..." autocomplete="off" />
                     </label>
                     <div class="visor-satelite-box">
                         <div id="visor-satelite-bar" class="visor-satelite-map"></div>
-                        <div id="coords-resueltas-bar" class="coords-resueltas-bar">Coordenadas: pendiente de resolver</div>
+                        <div id="coords-resueltas-bar" class="coords-resueltas-bar">Coordenadas: pendiente</div>
                     </div>
                     <label class="modal-bar-field">
                         COORDENADAS
-                        <input id="input-coords-bar" class="modal-bar-input" type="text" placeholder="Ej: 36.7213, -4.4214" autocomplete="off" />
+                        <input id="input-coords-bar" class="modal-bar-input" type="text" placeholder="Automáticas al pegar el enlace" autocomplete="off" />
                     </label>
                     <label class="modal-bar-field">
                         NOMBRE DEL BAR
-                        <input id="input-nombre-bar" class="modal-bar-input" type="text" placeholder="Se rellena desde Vercel" autocomplete="off" />
+                        <input id="input-nombre-bar" class="modal-bar-input" type="text" placeholder="Automático desde Vercel" autocomplete="off" />
                     </label>
                     <label class="modal-bar-field">
                         ZONA
-                        <input id="input-zona-bar" class="modal-bar-input" type="text" placeholder="Se rellena desde Vercel" autocomplete="off" />
+                        <input id="input-zona-bar" class="modal-bar-input" type="text" placeholder="Automática desde Vercel" autocomplete="off" />
                     </label>
                     <label class="modal-bar-field">
                         NOTAS
                         <textarea id="input-notas-bar" class="modal-bar-textarea" placeholder="Notas opcionales"></textarea>
                     </label>
-                    <div id="modal-bar-msg" class="modal-bar-msg">Maps abierto (${escapeHtml(ctx.origen)}). Copia el enlace y pégalo aquí.</div>
+                    <div id="modal-bar-msg" class="modal-bar-msg">Pega el enlace y se resolverá automáticamente.</div>
                     <div class="modal-bar-actions">
                         <button id="btn-cancelar-bar" type="button" class="modal-bar-btn cancelar">Cancelar</button>
                         <button id="btn-guardar-bar" type="button" class="modal-bar-btn guardar">Guardar Bar</button>
@@ -890,46 +907,67 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
                 maxZoom: 22, maxNativeZoom: 19
             }).addTo(miniMap);
             let miniMarker = L.circleMarker([ctx.lat, ctx.lng], { radius: 7, color: '#ffffff', weight: 2, fillColor: '#e67e22', fillOpacity: 1 }).addTo(miniMap);
+            miniMarker.bindTooltip('Nuevo bar', { permanent: true, direction: 'right', className: 'minimapa-bar-label' });
             setTimeout(() => miniMap.invalidateSize(), 80);
+
+            const actualizarEtiquetaMinimapa = () => {
+                const nombreActual = (inputNombre.value || "").trim() || "Nuevo bar";
+                miniMarker.setTooltipContent(nombreActual);
+            };
 
             const actualizarVisor = (lat, lng) => {
                 coordsBox.textContent = `Lat: ${lat.toFixed(6)} | Lng: ${lng.toFixed(6)}`;
                 inputCoords.value = `${lat.toFixed(6)}, ${lng.toFixed(6)}`;
                 miniMap.setView([lat, lng], 19, { animate: false });
                 miniMarker.setLatLng([lat, lng]);
+                actualizarEtiquetaMinimapa();
             };
 
-            const resolverYAutocompletar = async () => {
+            let ultimoResuelto = "";
+            let debounceTimer = null;
+
+            const resolverYAutocompletar = async (forzar = false) => {
                 const raw = (inputEnlace.value || "").trim();
-                if (!raw) return;
+                if (!raw || !/^https?:\/\//i.test(raw)) return;
+                if (!forzar && raw === ultimoResuelto) return;
                 msgEl.classList.remove('error');
-                msgEl.textContent = "Consultando API en Vercel...";
+                msgEl.textContent = "Resolviendo enlace...";
                 const res = await resolverEnlaceMapsVercel(raw);
                 if (!res) {
                     msgEl.classList.add('error');
-                    msgEl.textContent = "No se pudo resolver el enlace. Revisa RESOLVER_MAPS_URL o el enlace.";
+                    msgEl.textContent = "No se pudo resolver el enlace.";
                     return;
                 }
-                if (res.urlFinal && res.urlFinal !== raw) inputEnlace.value = res.urlFinal;
-                actualizarVisor(res.lat, res.lng);
+                ultimoResuelto = raw;
                 if (res.nombre) inputNombre.value = res.nombre;
                 if (res.zona) inputZona.value = res.zona;
-                msgEl.textContent = `Resuelto: ${inputNombre.value || "Sin nombre"}${inputZona.value ? ` · ${inputZona.value}` : ""}`;
+                actualizarVisor(res.lat, res.lng);
+                msgEl.textContent = `${inputNombre.value || "Bar"}${inputZona.value ? ` · ${inputZona.value}` : ""}`;
             };
 
-            overlay.querySelector('#btn-resolver-vercel').onclick = resolverYAutocompletar;
-            overlay.querySelector('#btn-reabrir-maps').onclick = () => { abrirGoogleMapsExterno(); };
-            inputEnlace.addEventListener('change', resolverYAutocompletar);
-            inputEnlace.addEventListener('paste', () => setTimeout(resolverYAutocompletar, 80));
+            const programarResolucion = () => {
+                clearTimeout(debounceTimer);
+                debounceTimer = setTimeout(() => resolverYAutocompletar(false), 350);
+            };
+
+            inputEnlace.addEventListener('input', programarResolucion);
+            inputEnlace.addEventListener('change', () => resolverYAutocompletar(false));
+            inputEnlace.addEventListener('paste', () => setTimeout(() => resolverYAutocompletar(true), 80));
+
+            inputNombre.addEventListener('input', actualizarEtiquetaMinimapa);
+            inputCoords.addEventListener('change', () => {
+                const c = extraerLatLngDeTexto(inputCoords.value);
+                if (c && Number.isFinite(c.lat) && Number.isFinite(c.lng)) actualizarVisor(c.lat, c.lng);
+            });
 
             if (valorInicial) {
                 enlaceCompartidoPendiente = null;
-                setTimeout(resolverYAutocompletar, 120);
+                setTimeout(() => resolverYAutocompletar(true), 120);
             } else {
                 setTimeout(() => inputEnlace.focus(), 60);
             }
 
-            const cerrar = () => { miniMap.remove(); overlay.remove(); };
+            const cerrar = () => { clearTimeout(debounceTimer); miniMap.remove(); overlay.remove(); };
             overlay.querySelector('#btn-cancelar-bar').onclick = cerrar;
 
             overlay.querySelector('#btn-guardar-bar').onclick = async () => {
@@ -941,7 +979,7 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
 
                 if (!nombreBar) {
                     msgEl.classList.add('error');
-                    msgEl.textContent = "Indica o resuelve el NOMBRE DEL BAR antes de guardar.";
+                    msgEl.textContent = "Indica o espera el NOMBRE DEL BAR antes de guardar.";
                     return;
                 }
 
@@ -1293,11 +1331,20 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
             } catch (_) {}
         }
 
-        function mostrarBaresCercanos(keyId) {
+        function mostrarBaresCercanos(keyId, modoOrigen = 'obra') {
             const info = datosUbicacionesMenu[keyId];
             const conCoords = baresItems.filter(b => Number.isFinite(b.lat) && Number.isFinite(b.lng));
             if (!info || !conCoords.length) { alert("No hay bares con coordenadas disponibles en BBDD_BARES."); return; }
-            const origen = (ubicacionActiva && ultimaCoordsUsuario) ? ultimaCoordsUsuario : { lat: info.lat, lng: info.lng };
+            let origen;
+            if (modoOrigen === 'usuario') {
+                if (!ultimaCoordsUsuario) {
+                    alert("Activa o espera tu ubicación GPS para calcular desde tu ubicacion actual.");
+                    return;
+                }
+                origen = ultimaCoordsUsuario;
+            } else {
+                origen = { lat: info.lat, lng: info.lng };
+            }
             const cercanos = conCoords.map(b => ({ ...b, d: map.distance([origen.lat, origen.lng], [b.lat, b.lng]) })).sort((a, b) => a.d - b.d).slice(0, 2);
             if (!map.hasLayer(baresGroup)) map.addLayer(baresGroup);
             lineasBaresCercanosGroup.clearLayers();
@@ -1305,6 +1352,26 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
             cercanos.forEach(b => { pts.push([b.lat, b.lng]); lineasBaresCercanosGroup.addLayer(L.polyline([[origen.lat, origen.lng], [b.lat, b.lng]], { color: '#00ff00', weight: 4, opacity: 0.92 })); });
             map.closePopup(); map.stop();
             map.flyToBounds(L.latLngBounds(pts), { padding: [70, 70], maxZoom: 18, duration: 1.2 });
+        }
+
+        function abrirPopupOrigenDondeComer(keyId) {
+            document.getElementById('modal-donde-comer-overlay')?.remove();
+            const info = datosUbicacionesMenu[keyId];
+            const overlay = document.createElement('div');
+            overlay.id = 'modal-donde-comer-overlay';
+            overlay.className = 'modal-bar-overlay';
+            overlay.innerHTML = `
+                <div class="modal-bar-card" role="dialog" aria-modal="true">
+                    <div class="modal-bar-title">🍽️ Dónde comer · ${escapeHtml(info?.nombre || "Obra")}</div>
+                    <button id="btn-comer-obra" type="button" class="pill-btn">🏗️ Desde la obra actual</button>
+                    <button id="btn-comer-ubicacion" type="button" class="pill-btn">🎯 Desde tu ubicacion actual</button>
+                    <button id="btn-comer-cancelar" type="button" class="modal-bar-btn cancelar">Cancelar</button>
+                </div>
+            `;
+            document.body.appendChild(overlay);
+            overlay.querySelector('#btn-comer-obra').onclick = () => { overlay.remove(); mostrarBaresCercanos(keyId, 'obra'); };
+            overlay.querySelector('#btn-comer-ubicacion').onclick = () => { overlay.remove(); mostrarBaresCercanos(keyId, 'usuario'); };
+            overlay.querySelector('#btn-comer-cancelar').onclick = () => overlay.remove();
         }
 
         function construirPopupBarHtml(barItem) {
@@ -1457,7 +1524,7 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
                         if (!n) return;
                         n.querySelector('.btn-descargar-kmz')?.addEventListener('click', () => descargarArchivo(kmzUrl, `${nombreObra}_KMZ.kmz`));
                         n.querySelector('.btn-descargar-parcela')?.addEventListener('click', () => descargarParcelaCompleta(dxfUrl, gmlUrl, nombreObra));
-                        n.querySelector('.btn-donde-comer')?.addEventListener('click', () => mostrarBaresCercanos(keyId));
+                        n.querySelector('.btn-donde-comer')?.addEventListener('click', () => abrirPopupOrigenDondeComer(keyId));
                     });
                     marker.on('popupclose', () => {
                         if (obraSeleccionadaId === keyId) { setColorMarcadorObra(keyId, false); obraSeleccionadaId = null; marcarObraSeleccionadaEnDropdown(null); document.getElementById('dropdown-title').innerText = '📍 Seleccionar Obra...'; }
