@@ -245,6 +245,18 @@
             font-size: 12px;
             font-family: Arial, sans-serif;
         }
+        .modal-bar-input[readonly] {
+            opacity: 0.72;
+            background: rgba(30, 35, 50, 0.9);
+            border-style: dashed;
+            cursor: not-allowed;
+        }
+        .modal-bar-input.desconocido-rojo {
+            color: #ef4444 !important;
+            border-color: #ef4444 !important;
+            font-weight: bold;
+            background: rgba(127, 29, 29, 0.25);
+        }
         .modal-bar-textarea { min-height: 42px; height: 42px; resize: vertical; }
 
         .browser-bar {
@@ -267,18 +279,7 @@
             outline: none;
             padding: 4px 2px;
         }
-        .browser-bar-btn {
-            border: 1px solid rgba(255, 255, 255, 0.45);
-            background: #2b5797;
-            color: #ffffff;
-            border-radius: 999px;
-            padding: 4px 10px;
-            font-size: 11px;
-            font-weight: bold;
-            cursor: pointer;
-            white-space: nowrap;
-        }
-        .browser-bar-btn.secondary { background: #111827; padding: 4px 8px; }
+        .browser-bar-btn.secondary { background: #111827; border: 1px solid rgba(255, 255, 255, 0.45); color: #ffffff; border-radius: 999px; padding: 4px 8px; font-size: 11px; font-weight: bold; cursor: pointer; white-space: nowrap; }
 
         .visor-satelite-box {
             display: flex;
@@ -311,49 +312,6 @@
             word-break: break-all;
         }
 
-        .log-resolver-box {
-            display: flex;
-            flex-direction: column;
-            gap: 4px;
-            background: #0b0e17;
-            border: 1px solid rgba(147, 197, 253, 0.35);
-            border-radius: 8px;
-            padding: 6px;
-        }
-        .log-resolver-header {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 6px;
-            font-size: 10px;
-            font-weight: bold;
-            color: #93c5fd;
-        }
-        .log-resolver-actions { display: flex; gap: 4px; }
-        .log-mini-btn {
-            background: #172033;
-            color: #e2e8f0;
-            border: 1px solid rgba(255, 255, 255, 0.25);
-            border-radius: 5px;
-            padding: 2px 6px;
-            font-size: 10px;
-            font-weight: bold;
-            cursor: pointer;
-        }
-        .log-resolver-output {
-            margin: 0;
-            max-height: 150px;
-            overflow: auto;
-            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-            font-size: 10px;
-            line-height: 1.35;
-            color: #cbd5e1;
-            white-space: pre-wrap;
-            word-break: break-word;
-            user-select: text;
-            -webkit-user-select: text;
-        }
-
         .modal-bar-actions {
             display: flex;
             gap: 8px;
@@ -365,6 +323,12 @@
         }
         .modal-bar-btn { flex: 1; padding: 8px 10px; border-radius: 20px; border: 1.5px solid #ffffff; font-weight: bold; font-size: 12px; cursor: pointer; }
         .modal-bar-btn.guardar { background: #2b5797; color: #ffffff; }
+        .modal-bar-btn.guardar:disabled,
+        .modal-bar-btn.guardar.bloqueado {
+            opacity: 0.45;
+            cursor: not-allowed;
+            background: #4b5563;
+        }
         .modal-bar-btn.cancelar { background: #000000; color: #ffffff; }
         .modal-bar-msg { font-size: 11px; color: #93c5fd; min-height: 14px; line-height: 1.25; word-break: break-word; }
         .modal-bar-msg.error { color: #fca5a5; }
@@ -443,7 +407,6 @@
             -webkit-user-select: none;
             -webkit-touch-callout: none;
         }
-        #btn-add-bar-bottom.bloqueado { opacity: 0.45; }
         #btn-add-bar-bottom:active { transform: scale(0.95); }
 
         #sw-version-badge {
@@ -502,7 +465,7 @@
             </div>
             <ul id="bares-dropdown-list" class="dropdown-list"></ul>
         </div>
-        <button id="btn-add-bar-bottom" class="bloqueado" type="button" aria-disabled="true">+</button>
+        <button id="btn-add-bar-bottom" type="button" aria-label="Añadir bar">+</button>
     </div>
 
     <div id="sw-version-badge">SW</div>
@@ -524,7 +487,6 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
     <script>
         const DURACION_PULSACION_PARCELA_MS = 4000;
-        const DURACION_PULSACION_ADD_BAR_MS = 3000;
         const TOLERANCIA_MOVIMIENTO_HOLD_PX = 20;
         const DURACION_PULSACION_NOTAS_BAR_MS = 2000;
         const COSTA_DEL_SOL_CENTER = { lat: 36.60, lng: -4.65, zoom: 11 };
@@ -538,22 +500,11 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
         const RESOLVER_MAPS_URL = _APP_ENV.RESOLVER_MAPS_URL || "";
         const EXPAND_MAPS_URL = _APP_ENV.EXPAND_MAPS_URL || "https://topview-maps-api-zeta.vercel.app/api/expand";
 
-        let logResolverListener = null;
-        let logResolverBuffer = [];
-
         function registrarLogResolucion(plataforma, archivoORuta, accion, detalle = "") {
             const ahora = new Date();
             const hhmmss = ahora.toTimeString().slice(0, 8);
             const linea = `[${hhmmss}] [${plataforma} | ${archivoORuta}] ${accion}${detalle ? ` -> ${detalle}` : ""}`;
-            logResolverBuffer.push(linea);
-            if (logResolverBuffer.length > 200) logResolverBuffer.shift();
             console.log(linea);
-            if (typeof logResolverListener === "function") logResolverListener(linea);
-        }
-
-        function limpiarLogResolucion() {
-            logResolverBuffer = [];
-            if (typeof logResolverListener === "function") logResolverListener(null, true);
         }
 
         async function limpiarCacheAlIniciar() {
@@ -689,6 +640,16 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
 
         function escapeHtml(texto) {
             return String(texto ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+        }
+
+        function esNombreDesconocido(valor) {
+            const limpio = String(valor ?? "").trim().toUpperCase();
+            return !limpio || limpio === "DESCONOCIDO";
+        }
+
+        function pareceCoordenadaTexto(valor) {
+            const limpio = String(valor ?? "").trim();
+            return /^-?\d{1,2}(?:\.\d+)?\s*[,;\s]+\s*-?\d{1,3}(?:\.\d+)?$/.test(limpio);
         }
 
         function obtenerCampo(obj, ...claves) {
@@ -878,12 +839,13 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
                 if (mPlace?.[1]) {
                     const texto = decodeURIComponent(mPlace[1].replace(/\+/g, ' ')).trim();
                     const partes = texto.split(',').map(p => p.trim()).filter(Boolean);
-                    const nombre = partes[0] || "";
+                    const rawNombre = partes[0] || "";
+                    const nombre = pareceCoordenadaTexto(rawNombre) ? "" : rawNombre;
                     const direccion = partes.slice(1).join(', ');
                     const zona = partes.find(p => /\b29\d{3}\b|málaga|campanillas|marbella|fuengirola|mijas|estepona|torremolinos|benalmádena|nerja|vélez/i.test(p))
                         || partes[partes.length - 1]
                         || "";
-                    return { nombre, direccion, zona };
+                    return { nombre, direccion, zona: pareceCoordenadaTexto(zona) ? "" : zona };
                 }
                 const u = new URL(rawUrl);
                 const q = (u.searchParams.get('q') || u.searchParams.get('query') || "").replace(/\+/g, ' ').trim();
@@ -905,7 +867,7 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
                 [calleNum, cp, "Málaga, España"].filter(Boolean).join(", "),
                 [calleNum, zonaFinal, "Málaga, España"].filter(Boolean).join(", "),
                 [zonaFinal, "Málaga, España"].filter(Boolean).join(", "),
-                [nombre, zonaFinal, "Málaga, España"].filter(Boolean).join(", ")
+                (!esNombreDesconocido(nombre) ? [nombre, zonaFinal, "Málaga, España"].filter(Boolean).join(", ") : "")
             ].filter(Boolean);
 
             const out = [];
@@ -939,14 +901,19 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
             const esUrlUtil = /^https?:\/\//i.test(urlFinal) && urlFinal !== fallbackUrl;
             if (!esUrlUtil && !coords && !infoLugar.nombre) return null;
 
+            const nombreApi = String(data?.nombre || data?.title || "").trim();
+            const nombreLimpio = pareceCoordenadaTexto(nombreApi) ? "" : nombreApi;
+            const zonaApi = String(data?.zona || data?.address || "").trim();
+            const zonaLimpia = pareceCoordenadaTexto(zonaApi) ? "" : zonaApi;
+
             return {
                 ok: true,
                 lat: coords ? coords.lat : NaN,
                 lng: coords ? coords.lng : NaN,
                 urlFinal: esUrlUtil ? urlFinal : fallbackUrl,
-                nombre: String(data?.nombre || data?.title || infoLugar.nombre || "").trim(),
+                nombre: nombreLimpio || infoLugar.nombre || "",
                 direccion: infoLugar.direccion,
-                zona: String(data?.zona || data?.address || infoLugar.zona || "").trim()
+                zona: zonaLimpia || infoLugar.zona || ""
             };
         }
 
@@ -957,6 +924,24 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
                 return await fetch(url, { ...options, signal: controller.signal });
             } finally {
                 clearTimeout(timer);
+            }
+        }
+
+        async function buscarZonaPorCoordsNominatim(lat, lng) {
+            if (!coordsValidas(lat, lng)) return "";
+            const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=16&addressdetails=1&lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lng)}`;
+            registrarLogResolucion("OSM/Nominatim", "nominatim.openstreetmap.org/reverse", "GET zona por coords", `${Number(lat).toFixed(6)}, ${Number(lng).toFixed(6)}`);
+            try {
+                const res = await fetchConTimeout(url, { method: "GET", headers: { "Accept": "application/json" } }, 6500);
+                const data = await res.json().catch(() => null);
+                const addr = data?.address || {};
+                const zona = addr.suburb || addr.neighbourhood || addr.quarter || addr.city_district || addr.town || addr.village || addr.city || addr.municipality || addr.county || "";
+                const limpia = String(zona || "").trim();
+                registrarLogResolucion("OSM/Nominatim", "nominatim.openstreetmap.org/reverse", `HTTP ${res.status}`, `zona="${limpia || "-"}"`);
+                return limpia;
+            } catch (err) {
+                registrarLogResolucion("OSM/Nominatim", "nominatim.openstreetmap.org/reverse", "ERROR", err?.message || "timeout");
+                return "";
             }
         }
 
@@ -1061,7 +1046,7 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
             }
             if (expandRes?.ok) {
                 mejorResultado = expandRes;
-                registrarLogResolucion("Frontend", "extraerLugarYDireccionDesdeUrlMaps", "Datos extraídos", `nombre="${mejorResultado.nombre}" | zona="${mejorResultado.zona}"`);
+                registrarLogResolucion("Frontend", "extraerLugarYDireccionDesdeUrlMaps", "Datos extraídos", `nombre="${mejorResultado.nombre || "DESCONOCIDO"}" | zona="${mejorResultado.zona}"`);
             }
 
             if (mejorResultado) {
@@ -1167,6 +1152,132 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
             }
         }
 
+        async function actualizarBarEnSupabase(barItem, cambios) {
+            const headersSupa = {
+                "apikey": SUPABASE_KEY,
+                "Authorization": `Bearer ${SUPABASE_KEY}`,
+                "Content-Type": "application/json",
+                "Prefer": "return=representation"
+            };
+            const payload = {
+                "NOMBRE DE BAR": cambios.nombre,
+                "ZONA": cambios.zona,
+                "NOTAS": cambios.notas,
+                "UBICACIÓN": cambios.ubicacion
+            };
+            const filtros = [
+                barItem.id ? `ID=eq.${encodeURIComponent(String(barItem.id).trim())}` : null,
+                barItem.nombre ? `${encodeURIComponent("NOMBRE DE BAR")}=eq.${encodeURIComponent(barItem.nombre)}` : null
+            ].filter(Boolean);
+            for (const f of filtros) {
+                const res = await fetch(`${SUPABASE_URL}/rest/v1/${encodeURIComponent("BBDD_BARES")}?${f}`, {
+                    method: "PATCH",
+                    headers: headersSupa,
+                    body: JSON.stringify(payload)
+                });
+                if (res.ok) {
+                    const data = await res.json().catch(() => []);
+                    if (Array.isArray(data) && data.length > 0) return;
+                }
+            }
+            throw new Error("No se encontró la fila en BBDD_BARES");
+        }
+
+        function abrirModalEditarBar(barItem) {
+            if (!barItem) return;
+            document.getElementById('modal-editar-bar-overlay')?.remove();
+            const overlay = document.createElement('div');
+            overlay.id = 'modal-editar-bar-overlay';
+            overlay.className = 'modal-bar-overlay';
+            overlay.innerHTML = `
+                <div class="modal-bar-card" role="dialog" aria-modal="true">
+                    <div class="modal-bar-title">✏️ Editar bar · ${escapeHtml(barItem.nombre || "Bar")}</div>
+                    <label class="modal-bar-field">
+                        NOMBRE DEL BAR
+                        <input id="input-edit-nombre-bar" class="modal-bar-input" type="text" value="${escapeHtml(barItem.nombre || "")}" autocomplete="off" />
+                    </label>
+                    <label class="modal-bar-field">
+                        ZONA
+                        <input id="input-edit-zona-bar" class="modal-bar-input" type="text" value="${escapeHtml(barItem.zona || "")}" autocomplete="off" />
+                    </label>
+                    <label class="modal-bar-field">
+                        UBICACIÓN (ENLACE)
+                        <input id="input-edit-ubicacion-bar" class="modal-bar-input" type="text" value="${escapeHtml(barItem.ubicacion || "")}" autocomplete="off" />
+                    </label>
+                    <label class="modal-bar-field">
+                        NOTAS
+                        <textarea id="input-edit-notas-bar" class="modal-bar-textarea">${escapeHtml(barItem.notas || "")}</textarea>
+                    </label>
+                    <label class="modal-bar-field">
+                        COORDENADAS (NO EDITABLES)
+                        <input id="input-edit-coords-bar" class="modal-bar-input" type="text" value="${escapeHtml(barItem.coordenadas || "-")}" readonly tabindex="-1" />
+                    </label>
+                    <div id="modal-edit-bar-msg" class="modal-bar-msg error"></div>
+                    <div class="modal-bar-actions">
+                        <button id="btn-cancelar-edit-bar" type="button" class="modal-bar-btn cancelar">Cancelar</button>
+                        <button id="btn-guardar-edit-bar" type="button" class="modal-bar-btn guardar">Guardar</button>
+                    </div>
+                </div>
+            `;
+            document.body.appendChild(overlay);
+
+            const inputNombre = overlay.querySelector('#input-edit-nombre-bar');
+            const inputZona = overlay.querySelector('#input-edit-zona-bar');
+            const inputUbicacion = overlay.querySelector('#input-edit-ubicacion-bar');
+            const inputNotas = overlay.querySelector('#input-edit-notas-bar');
+            const msgEl = overlay.querySelector('#modal-edit-bar-msg');
+            const btnGuardar = overlay.querySelector('#btn-guardar-edit-bar');
+
+            const validarNombre = () => {
+                const bloqueado = esNombreDesconocido(inputNombre.value);
+                inputNombre.classList.toggle('desconocido-rojo', bloqueado);
+                btnGuardar.disabled = bloqueado;
+                btnGuardar.classList.toggle('bloqueado', bloqueado);
+                if (bloqueado) {
+                    msgEl.textContent = "Indica un nombre válido (no puede ser DESCONOCIDO).";
+                } else {
+                    msgEl.textContent = "";
+                }
+            };
+            inputNombre.addEventListener('input', validarNombre);
+            validarNombre();
+
+            overlay.querySelector('#btn-cancelar-edit-bar').onclick = () => overlay.remove();
+            btnGuardar.onclick = async () => {
+                const nuevoNombre = (inputNombre.value || "").trim();
+                if (esNombreDesconocido(nuevoNombre)) {
+                    validarNombre();
+                    return;
+                }
+                const cambios = {
+                    nombre: nuevoNombre,
+                    zona: (inputZona.value || "").trim(),
+                    ubicacion: (inputUbicacion.value || "").trim(),
+                    notas: (inputNotas.value || "").trim()
+                };
+                btnGuardar.disabled = true;
+                btnGuardar.textContent = "Guardando...";
+                try {
+                    await actualizarBarEnSupabase(barItem, cambios);
+                    barItem.nombre = cambios.nombre;
+                    barItem.zona = cambios.zona;
+                    barItem.ubicacion = cambios.ubicacion;
+                    barItem.notas = cambios.notas;
+                    if (barItem.marker) {
+                        barItem.marker.setPopupContent(construirPopupBarHtml(barItem));
+                        setColorMarcadorBar(barItem, barSeleccionadoKey === barItem.keyBar);
+                        barItem.marker.openPopup();
+                    }
+                    actualizarDesplegableBares();
+                    overlay.remove();
+                } catch (err) {
+                    msgEl.textContent = err.message || "Error al actualizar el bar.";
+                    btnGuardar.disabled = false;
+                    btnGuardar.textContent = "Guardar";
+                }
+            };
+        }
+
         function abrirModalNuevoBar(enlaceInicial = "", abrirMaps = true) {
             document.getElementById('modal-nuevo-bar-overlay')?.remove();
             const ctx = obtenerCoordsContextoActual();
@@ -1180,11 +1291,10 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
                 <div class="modal-bar-card" role="dialog" aria-modal="true">
                     <div class="modal-bar-title">🍺 Añadir BAR NUEVO</div>
                     <div class="modal-bar-field">
-                        ENLACE DE GOOGLE MAPS (MODO BUSCADOR)
+                        ENLACE DE GOOGLE MAPS
                         <div class="browser-bar">
                             <span class="browser-bar-prefix">🌐</span>
-                            <input id="input-enlace-bar" type="text" inputmode="url" value="${escapeHtml(valorInicial)}" placeholder="Pega enlace corto y pulsa Ir / Enter..." autocomplete="off" spellcheck="false" />
-                            <button id="btn-ir-enlace-bar" type="button" class="browser-bar-btn">Ir</button>
+                            <input id="input-enlace-bar" type="text" inputmode="url" value="${escapeHtml(valorInicial)}" placeholder="Pega enlace corto de Google Maps..." autocomplete="off" spellcheck="false" />
                             <button id="btn-abrir-largo-bar" type="button" class="browser-bar-btn secondary" title="Copiar URL actual">📋</button>
                         </div>
                     </div>
@@ -1208,17 +1318,7 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
                         NOTAS
                         <textarea id="input-notas-bar" class="modal-bar-textarea" placeholder="Notas opcionales"></textarea>
                     </label>
-                    <div class="log-resolver-box">
-                        <div class="log-resolver-header">
-                            <span>📜 LOG DE RESOLUCIÓN (PLATAFORMAS / ARCHIVOS)</span>
-                            <div class="log-resolver-actions">
-                                <button id="btn-copiar-log-bar" type="button" class="log-mini-btn">Copiar</button>
-                                <button id="btn-limpiar-log-bar" type="button" class="log-mini-btn">Limpiar</button>
-                            </div>
-                        </div>
-                        <pre id="log-resolver-output" class="log-resolver-output">Listo para registrar pasos...</pre>
-                    </div>
-                    <div id="modal-bar-msg" class="modal-bar-msg">Pulsa Ir o Enter para resolver el enlace.</div>
+                    <div id="modal-bar-msg" class="modal-bar-msg">Pega el enlace y se resolverá automáticamente.</div>
                     <div class="modal-bar-actions">
                         <button id="btn-cancelar-bar" type="button" class="modal-bar-btn cancelar">Cancelar</button>
                         <button id="btn-guardar-bar" type="button" class="modal-bar-btn guardar">Guardar Bar</button>
@@ -1228,34 +1328,25 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
             document.body.appendChild(overlay);
 
             const inputEnlace = overlay.querySelector('#input-enlace-bar');
-            const btnIrEnlace = overlay.querySelector('#btn-ir-enlace-bar');
             const btnCopiarUrl = overlay.querySelector('#btn-abrir-largo-bar');
             const inputCoords = overlay.querySelector('#input-coords-bar');
             const inputNombre = overlay.querySelector('#input-nombre-bar');
             const inputZona = overlay.querySelector('#input-zona-bar');
             const inputNotas = overlay.querySelector('#input-notas-bar');
             const coordsBox = overlay.querySelector('#coords-resueltas-bar');
-            const logOutput = overlay.querySelector('#log-resolver-output');
             const msgEl = overlay.querySelector('#modal-bar-msg');
+            const btnGuardar = overlay.querySelector('#btn-guardar-bar');
 
-            const renderLog = (linea, reset = false) => {
-                if (reset) { logOutput.textContent = ""; return; }
-                logOutput.textContent = logOutput.textContent === "Listo para registrar pasos..." ? linea : `${logOutput.textContent}\n${linea}`;
-                logOutput.scrollTop = logOutput.scrollHeight;
-            };
-            logResolverListener = renderLog;
-            if (logResolverBuffer.length) {
-                logOutput.textContent = logResolverBuffer.join("\n");
-                logOutput.scrollTop = logOutput.scrollHeight;
-            }
-
-            overlay.querySelector('#btn-limpiar-log-bar').onclick = () => limpiarLogResolucion();
-            overlay.querySelector('#btn-copiar-log-bar').onclick = async () => {
-                try {
-                    await navigator.clipboard?.writeText(logOutput.textContent || "");
-                    msgEl.classList.remove('error');
-                    msgEl.textContent = "Log copiado al portapapeles.";
-                } catch (_) {}
+            const aplicarEstadoNombreDesconocido = (forzarDesconocido = false) => {
+                if (forzarDesconocido) inputNombre.value = "DESCONOCIDO";
+                const esDesc = esNombreDesconocido(inputNombre.value);
+                inputNombre.classList.toggle('desconocido-rojo', esDesc);
+                btnGuardar.disabled = esDesc;
+                btnGuardar.classList.toggle('bloqueado', esDesc);
+                if (esDesc) {
+                    msgEl.classList.add('error');
+                    msgEl.textContent = "El nombre es DESCONOCIDO: edítalo antes de poder guardar.";
+                }
             };
 
             const miniMap = L.map('visor-satelite-bar', { center: [ctx.lat, ctx.lng], zoom: 18, maxZoom: 22, attributionControl: false, zoomControl: false });
@@ -1288,34 +1379,55 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
                 resolviendo = true;
                 msgEl.classList.remove('error');
                 msgEl.textContent = "Resolviendo redirección...";
-                btnIrEnlace.disabled = true;
 
                 try {
                     const res = await resolverEnlaceMapsVercel(raw, { buscarFallbackTexto: true });
                     if (!res?.ok) {
                         ultimoResuelto = "";
-                        msgEl.classList.add('error');
+                        aplicarEstadoNombreDesconocido(true);
                         msgEl.textContent = res?.error || "No se pudo resolver el enlace.";
                         return;
                     }
                     ultimoResuelto = raw;
-                    if (res.nombre && !inputNombre.value.trim()) inputNombre.value = res.nombre;
-                    if (res.zona && !inputZona.value.trim()) inputZona.value = res.zona;
+
+                    const nombreResuelto = (res.nombre || "").trim();
+                    if (nombreResuelto && !pareceCoordenadaTexto(nombreResuelto)) {
+                        if (!inputNombre.value.trim() || esNombreDesconocido(inputNombre.value)) {
+                            inputNombre.value = nombreResuelto;
+                        }
+                    } else if (!inputNombre.value.trim() || pareceCoordenadaTexto(inputNombre.value)) {
+                        inputNombre.value = "DESCONOCIDO";
+                    }
+
+                    const zonaResuelta = (res.zona || "").trim();
+                    if (zonaResuelta && !pareceCoordenadaTexto(zonaResuelta) && !inputZona.value.trim()) {
+                        inputZona.value = zonaResuelta;
+                    }
 
                     if (coordsEnRegionMalaga(res.lat, res.lng)) {
                         actualizarVisor(res.lat, res.lng);
                         inputEnlace.value = construirEnlaceGoogleMapsConCoords(res.urlFinal, { lat: res.lat, lng: res.lng });
                         ultimoResuelto = inputEnlace.value.trim();
-                        msgEl.textContent = "Coordenadas obtenidas y enlace actualizado.";
+
+                        if (!inputZona.value.trim() || pareceCoordenadaTexto(inputZona.value)) {
+                            const zonaReverse = await buscarZonaPorCoordsNominatim(res.lat, res.lng);
+                            if (zonaReverse) inputZona.value = zonaReverse;
+                        }
+
+                        if (esNombreDesconocido(inputNombre.value)) {
+                            aplicarEstadoNombreDesconocido(true);
+                        } else {
+                            msgEl.classList.remove('error');
+                            msgEl.textContent = "Coordenadas obtenidas y enlace actualizado.";
+                        }
                     } else {
                         if (res.urlFinal && /^https?:\/\//i.test(res.urlFinal)) inputEnlace.value = res.urlFinal;
                         coordsBox.textContent = "Coordenadas: no encontradas";
-                        msgEl.classList.add('error');
+                        aplicarEstadoNombreDesconocido(true);
                         msgEl.textContent = "No se encontraron coordenadas ni por enlace ni por calle/zona.";
                     }
                 } finally {
                     resolviendo = false;
-                    btnIrEnlace.disabled = false;
                 }
             };
 
@@ -1324,7 +1436,6 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
                 debounceTimer = setTimeout(() => resolverYAutocompletar(false), 500);
             };
 
-            btnIrEnlace.addEventListener('click', () => resolverYAutocompletar(true));
             btnCopiarUrl.addEventListener('click', async () => {
                 const destino = (inputEnlace.value || "").trim();
                 if (!destino) return;
@@ -1347,12 +1458,26 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
                 setTimeout(() => resolverYAutocompletar(true), 120);
             });
 
-            inputNombre.addEventListener('input', actualizarEtiquetaMinimapa);
-            inputCoords.addEventListener('change', () => {
+            inputNombre.addEventListener('input', () => {
+                actualizarEtiquetaMinimapa();
+                const esDesc = esNombreDesconocido(inputNombre.value);
+                inputNombre.classList.toggle('desconocido-rojo', esDesc);
+                btnGuardar.disabled = esDesc;
+                btnGuardar.classList.toggle('bloqueado', esDesc);
+                if (!esDesc && msgEl.classList.contains('error')) {
+                    msgEl.classList.remove('error');
+                    msgEl.textContent = "Listo para guardar.";
+                }
+            });
+            inputCoords.addEventListener('change', async () => {
                 const c = extraerLatLngDeTexto(inputCoords.value);
                 if (c && coordsValidas(c.lat, c.lng)) {
                     actualizarVisor(c.lat, c.lng);
                     inputEnlace.value = construirEnlaceGoogleMapsConCoords(inputEnlace.value, c);
+                    if (!inputZona.value.trim() || pareceCoordenadaTexto(inputZona.value)) {
+                        const zonaReverse = await buscarZonaPorCoordsNominatim(c.lat, c.lng);
+                        if (zonaReverse) inputZona.value = zonaReverse;
+                    }
                     msgEl.classList.remove('error');
                     msgEl.textContent = "Coordenadas aplicadas.";
                 }
@@ -1367,26 +1492,23 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
 
             const cerrar = () => {
                 clearTimeout(debounceTimer);
-                if (logResolverListener === renderLog) logResolverListener = null;
                 miniMap.remove();
                 overlay.remove();
             };
             overlay.querySelector('#btn-cancelar-bar').onclick = cerrar;
 
-            overlay.querySelector('#btn-guardar-bar').onclick = async () => {
+            btnGuardar.onclick = async () => {
                 const enlaceBase = (inputEnlace.value || urlMaps || "").trim();
                 const nombreBar = (inputNombre.value || "").trim();
-                const zona = (inputZona.value || "").trim();
+                let zona = (inputZona.value || "").trim();
                 const notas = (inputNotas.value || "").trim();
                 let coords = extraerLatLngDeTexto(inputCoords.value) || extraerLatLngDeTexto(enlaceBase);
 
-                if (!nombreBar) {
-                    msgEl.classList.add('error');
-                    msgEl.textContent = "Indica el NOMBRE DEL BAR antes de guardar.";
+                if (esNombreDesconocido(nombreBar)) {
+                    aplicarEstadoNombreDesconocido(true);
                     return;
                 }
 
-                const btnGuardar = overlay.querySelector('#btn-guardar-bar');
                 btnGuardar.disabled = true;
                 btnGuardar.textContent = "Guardando...";
 
@@ -1400,6 +1522,11 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
                         coords = { lat: buscado.lat, lng: buscado.lng };
                         actualizarVisor(coords.lat, coords.lng);
                     }
+                }
+
+                if (coords && (!zona || pareceCoordenadaTexto(zona))) {
+                    zona = await buscarZonaPorCoordsNominatim(coords.lat, coords.lng);
+                    if (zona) inputZona.value = zona;
                 }
 
                 const coordsTexto = coords ? `${coords.lat.toFixed(6)}, ${coords.lng.toFixed(6)}` : "";
@@ -1438,33 +1565,13 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
             };
         }
 
-        (function configurarBotonAddBarPulsacionLarga() {
+        (function configurarBotonAddBar() {
             const btn = document.getElementById('btn-add-bar-bottom');
             if (!btn) return;
-            let timer = null, startX = 0, startY = 0, desbloqueado = false, completado = false;
-            const cancelar = () => { if (timer !== null) { clearTimeout(timer); timer = null; } };
-            const iniciar = (e) => {
-                if (desbloqueado) return;
-                cancelar(); completado = false;
-                const p = e.touches?.[0] || e;
-                startX = p.clientX; startY = p.clientY;
-                timer = setTimeout(() => {
-                    timer = null; desbloqueado = true; completado = true;
-                    btn.classList.remove('bloqueado'); btn.setAttribute('aria-disabled', 'false');
-                    abrirModalNuevoBar("", true);
-                }, DURACION_PULSACION_ADD_BAR_MS);
-            };
-            btn.addEventListener('mousedown', iniciar);
-            btn.addEventListener('touchstart', iniciar, { passive: true });
-            btn.addEventListener('touchmove', (e) => {
-                if (timer === null || !e.touches?.[0]) return;
-                if (Math.hypot(e.touches[0].clientX - startX, e.touches[0].clientY - startY) > TOLERANCIA_MOVIMIENTO_HOLD_PX) cancelar();
-            }, { passive: true });
-            ['mouseup', 'mouseleave', 'touchend', 'touchcancel'].forEach(ev => btn.addEventListener(ev, cancelar, { passive: true }));
             btn.addEventListener('click', (e) => {
-                e.preventDefault(); e.stopPropagation();
-                if (completado) { completado = false; return; }
-                if (desbloqueado) abrirModalNuevoBar("", true);
+                e.preventDefault();
+                e.stopPropagation();
+                abrirModalNuevoBar("", true);
             });
         })();
 
@@ -1772,6 +1879,7 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
                 <div class="popup-card">
                     <div class="popup-title">🍺 ${escapeHtml(barItem.nombre || "Bar")}</div>
                     ${/^https?:\/\//i.test(barItem.ubicacion || "") ? `<a href="${escapeHtml(barItem.ubicacion)}" target="_blank" rel="noopener noreferrer" class="pill-btn">📍 UBICACIÓN</a>` : ''}
+                    <button type="button" class="pill-btn btn-editar-bar">✏️ EDITAR BAR</button>
                     <div class="popup-comentario">
                         <p><strong>ZONA:</strong> ${escapeHtml(barItem.zona || "-")}</p>
                         <p><strong>COORDENADAS:</strong> ${escapeHtml(barItem.coordenadas || "-")}</p>
@@ -1781,52 +1889,16 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
             `;
         }
 
-        async function actualizarNotasBarEnSupabase(barItem, nuevasNotas) {
-            const headersSupa = { "apikey": SUPABASE_KEY, "Authorization": `Bearer ${SUPABASE_KEY}`, "Content-Type": "application/json", "Prefer": "return=representation" };
-            const filtros = [
-                barItem.id ? `ID=eq.${encodeURIComponent(String(barItem.id).trim())}` : null,
-                barItem.nombre ? `${encodeURIComponent("NOMBRE DE BAR")}=eq.${encodeURIComponent(barItem.nombre)}` : null
-            ].filter(Boolean);
-            for (const f of filtros) {
-                const res = await fetch(`${SUPABASE_URL}/rest/v1/${encodeURIComponent("BBDD_BARES")}?${f}`, { method: "PATCH", headers: headersSupa, body: JSON.stringify({ "NOTAS": nuevasNotas }) });
-                if (res.ok && (await res.json()).length > 0) return;
-            }
-            throw new Error("No se encontró la fila en BBDD_BARES");
-        }
-
-        function abrirModalEditarNotasBar(barItem) {
-            document.getElementById('modal-editar-notas-bar-overlay')?.remove();
-            const overlay = document.createElement('div');
-            overlay.id = 'modal-editar-notas-bar-overlay'; overlay.className = 'modal-bar-overlay';
-            overlay.innerHTML = `
-                <div class="modal-bar-card">
-                    <div class="modal-bar-title">✏️ Editar NOTAS · ${escapeHtml(barItem.nombre || "Bar")}</div>
-                    <textarea id="input-editar-notas-bar" class="modal-bar-textarea">${escapeHtml(barItem.notas || "")}</textarea>
-                    <div id="modal-editar-notas-msg" class="modal-bar-msg error"></div>
-                    <div class="modal-bar-actions">
-                        <button id="btn-cancelar-editar-notas" type="button" class="modal-bar-btn cancelar">Cancelar</button>
-                        <button id="btn-guardar-editar-notas" type="button" class="modal-bar-btn guardar">Guardar</button>
-                    </div>
-                </div>
-            `;
-            document.body.appendChild(overlay);
-            overlay.querySelector('#btn-cancelar-editar-notas').onclick = () => overlay.remove();
-            overlay.querySelector('#btn-guardar-editar-notas').onclick = async () => {
-                const nuevasNotas = (overlay.querySelector('#input-editar-notas-bar').value || "").trim();
-                try {
-                    await actualizarNotasBarEnSupabase(barItem, nuevasNotas);
-                    barItem.notas = nuevasNotas;
-                    if (barItem.marker) { barItem.marker.setPopupContent(construirPopupBarHtml(barItem)); barItem.marker.openPopup(); }
-                    overlay.remove();
-                } catch (err) { overlay.querySelector('#modal-editar-notas-msg').textContent = err.message; }
-            };
-        }
-
         function vincularPulsacionLargaNotasBar(popupNode, barItem) {
+            popupNode?.querySelector?.('.btn-editar-bar')?.addEventListener('click', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                abrirModalEditarBar(barItem);
+            });
             const linea = popupNode?.querySelector?.('.bar-notas-linea');
             if (!linea) return;
             let timer = null;
-            const start = () => { clearTimeout(timer); linea.classList.add('manteniendo'); timer = setTimeout(() => { linea.classList.remove('manteniendo'); abrirModalEditarNotasBar(barItem); }, DURACION_PULSACION_NOTAS_BAR_MS); };
+            const start = () => { clearTimeout(timer); linea.classList.add('manteniendo'); timer = setTimeout(() => { linea.classList.remove('manteniendo'); abrirModalEditarBar(barItem); }, DURACION_PULSACION_NOTAS_BAR_MS); };
             const stop = () => { clearTimeout(timer); linea.classList.remove('manteniendo'); };
             linea.addEventListener('mousedown', start); linea.addEventListener('mouseup', stop); linea.addEventListener('mouseleave', stop);
             linea.addEventListener('touchstart', start, { passive: true }); linea.addEventListener('touchend', stop, { passive: true });
