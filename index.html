@@ -489,7 +489,7 @@
 <body>
     <div id="pull-refresh-indicator">⬇️ Desliza para actualizar</div>
     <div id="parcela-editor-hud">
-        <div id="parcela-hud-status">◇ Toca el mapa para marcar vértices de la nueva parcela (mín. 3).</div>
+        <div id="parcela-hud-status">◇ Toca el mapa para rodear la parcela o parcelas de Catastro (mín. 3).</div>
         <div class="parcela-hud-actions">
             <button id="btn-parcela-undo" type="button" class="parcela-hud-btn">↩ Deshacer</button>
             <button id="btn-parcela-save" type="button" class="parcela-hud-btn ok">💾 Sustituir</button>
@@ -558,12 +558,6 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
         const EXPAND_MAPS_URL = _APP_ENV.EXPAND_MAPS_URL || "https://topview-maps-api-zeta.vercel.app/api/expand";
 
         let githubSessionToken = "";
-
-        function registrarLogResolucion(plataforma, archivoORuta, accion, detalle = "") {
-            const ahora = new Date();
-            const hhmmss = ahora.toTimeString().slice(0, 8);
-            console.log(`[${hhmmss}] [${plataforma} | ${archivoORuta}] ${accion}${detalle ? ` -> ${detalle}` : ""}`);
-        }
 
         async function limpiarCacheAlIniciar() {
             try {
@@ -764,40 +758,174 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
             return { x: easting, y: northing };
         }
 
-        function generarDxfParcela(verticesLatLng, nombreObra) {
-            const cerrados = [...verticesLatLng, verticesLatLng[0]];
-            const utmPts = cerrados.map(p => latLonToUtm30(p.lat, p.lng));
-            const lines = ["0", "SECTION", "2", "ENTITIES", "0", "LWPOLYLINE", "8", escapeHtml(nombreObra || "PARCELA"), "90", String(utmPts.length), "70", "1"];
-            for (const pt of utmPts) {
-                lines.push("10", pt.x.toFixed(3), "20", pt.y.toFixed(3));
+        function formatearParesUtmParaSupabase(anillosUtm) {
+            return anillosUtm
+                .filter(anillo => Array.isArray(anillo) && anillo.length >= 3)
+                .map(anillo => {
+                    const primero = anillo[0];
+                    const ultimo = anillo[anillo.length - 1];
+                    const cerrado = (Math.abs(primero.x - ultimo.x) < 0.01 && Math.abs(primero.y - ultimo.y) < 0.01)
+                        ? anillo
+                        : [...anillo, primero];
+                    return cerrado.map(pt => `(${Number(pt.x).toFixed(2)}, ${Number(pt.y).toFixed(2)})`).join(", ");
+                })
+                .join(", ");
+        }
+
+        function generarDxfDesdeAnillosUtm(anillosUtm, nombreObra) {
+            const lines = ["0", "SECTION", "2", "ENTITIES"];
+            const capa = escapeHtml(nombreObra || "PARCELA").replace(/[^A-Za-z0-9_-]/g, "_");
+            for (const anillo of anillosUtm) {
+                if (!anillo || anillo.length < 3) continue;
+                const primero = anillo[0];
+                const ultimo = anillo[anillo.length - 1];
+                const cerrado = (Math.abs(primero.x - ultimo.x) < 0.01 && Math.abs(primero.y - ultimo.y) < 0.01)
+                    ? anillo
+                    : [...anillo, primero];
+                lines.push("0", "LWPOLYLINE", "8", capa, "90", String(cerrado.length), "70", "1");
+                for (const pt of cerrado) {
+                    lines.push("10", Number(pt.x).toFixed(2), "20", Number(pt.y).toFixed(2));
+                }
             }
             lines.push("0", "ENDSEC", "0", "EOF");
             return lines.join("\n");
         }
 
-        function generarGmlParcela(verticesLatLng, nombreObra) {
-            const cerrados = [...verticesLatLng, verticesLatLng[0]];
-            const utmPts = cerrados.map(p => latLonToUtm30(p.lat, p.lng));
-            const posList = utmPts.map(pt => `${pt.x.toFixed(3)} ${pt.y.toFixed(3)}`).join(" ");
+        function generarGmlDesdeAnillosUtm(anillosUtm, nombreObra) {
+            const miembros = anillosUtm
+                .filter(anillo => Array.isArray(anillo) && anillo.length >= 3)
+                .map((anillo, idx) => {
+                    const primero = anillo[0];
+                    const ultimo = anillo[anillo.length - 1];
+                    const cerrado = (Math.abs(primero.x - ultimo.x) < 0.01 && Math.abs(primero.y - ultimo.y) < 0.01)
+                        ? anillo
+                        : [...anillo, primero];
+                    const posList = cerrado.map(pt => `${Number(pt.x).toFixed(2)} ${Number(pt.y).toFixed(2)}`).join(" ");
+                    return `  <gml:featureMember>
+    <cp:CadastralParcel xmlns:cp="http://inspire.ec.europa.eu/schemas/cp/4.0" gml:id="parcela_${idx + 1}">
+      <gml:description>${escapeHtml(nombreObra || "PARCELA")}</gml:description>
+      <cp:geometry>
+        <gml:Polygon srsName="EPSG:25830">
+          <gml:exterior>
+            <gml:LinearRing>
+              <gml:posList srsDimension="2">${posList}</gml:posList>
+            </gml:LinearRing>
+          </gml:exterior>
+        </gml:Polygon>
+      </cp:geometry>
+    </cp:CadastralParcel>
+  </gml:featureMember>`;
+                })
+                .join("\n");
+
             return `<?xml version="1.0" encoding="UTF-8"?>
-<gml:Polygon xmlns:gml="http://www.opengis.net/gml/3.2" srsName="EPSG:25830">
-  <gml:description>${escapeHtml(nombreObra || "PARCELA")}</gml:description>
-  <gml:exterior>
-    <gml:LinearRing>
-      <gml:posList srsDimension="2">${posList}</gml:posList>
-    </gml:LinearRing>
-  </gml:exterior>
-</gml:Polygon>`;
+<gml:FeatureCollection xmlns:gml="http://www.opengis.net/gml/3.2">
+${miembros}
+</gml:FeatureCollection>`;
         }
 
-        function extraerTextoVerticesDesdeLatLng(verticesLatLng) {
-            const cerrados = [...verticesLatLng, verticesLatLng[0]];
-            return cerrados
-                .map(p => {
-                    const utm = latLonToUtm30(p.lat, p.lng);
-                    return `${utm.x.toFixed(3)},${utm.y.toFixed(3)}`;
-                })
-                .join(" ");
+        function puntoEnPoligono(lat, lng, poligonoLatLng) {
+            let dentro = false;
+            for (let i = 0, j = poligonoLatLng.length - 1; i < poligonoLatLng.length; j = i++) {
+                const yi = poligonoLatLng[i].lat, xi = poligonoLatLng[i].lng;
+                const yj = poligonoLatLng[j].lat, xj = poligonoLatLng[j].lng;
+                const intersecta = ((yi > lat) !== (yj > lat)) && (lng < (xj - xi) * (lat - yi) / ((yj - yi) || 1e-12) + xi);
+                if (intersecta) dentro = !dentro;
+            }
+            return dentro;
+        }
+
+        function parsearPosListComoUtm(posListTexto) {
+            const nums = String(posListTexto || "").trim().split(/\s+/).map(Number).filter(Number.isFinite);
+            const puntos = [];
+            for (let i = 0; i + 1 < nums.length; i += 2) {
+                const a = nums[i], b = nums[i + 1];
+                if (a >= 100000 && a <= 950000 && b >= 3800000 && b <= 4900000) {
+                    puntos.push({ x: a, y: b });
+                } else if (b >= 100000 && b <= 950000 && a >= 3800000 && a <= 4900000) {
+                    puntos.push({ x: b, y: a });
+                } else if (Math.abs(a) <= 90 && Math.abs(b) <= 180) {
+                    puntos.push(latLonToUtm30(a, b));
+                } else if (Math.abs(b) <= 90 && Math.abs(a) <= 180) {
+                    puntos.push(latLonToUtm30(b, a));
+                }
+            }
+            return puntos;
+        }
+
+        function extraerAnillosUtmDeGml(xmlTexto) {
+            const xml = new DOMParser().parseFromString(xmlTexto, "text/xml");
+            const posLists = Array.from(xml.getElementsByTagName("*"))
+                .filter(el => el.localName === "posList" || el.tagName.endsWith(":posList"));
+            const anillos = [];
+            for (const el of posLists) {
+                const pts = parsearPosListComoUtm(el.textContent || "");
+                if (pts.length >= 3) anillos.push(pts);
+            }
+            return anillos;
+        }
+
+        async function consultarParcelasCatastroEnPoligono(verticesLatLng) {
+            const boundsUtm = verticesLatLng.map(p => latLonToUtm30(p.lat, p.lng));
+            const minX = Math.min(...boundsUtm.map(p => p.x));
+            const maxX = Math.max(...boundsUtm.map(p => p.x));
+            const minY = Math.min(...boundsUtm.map(p => p.y));
+            const maxY = Math.max(...boundsUtm.map(p => p.y));
+
+            const wfsUrl = `https://ovc.catastro.meh.es/INSPIRE/wfsCP.aspx?service=WFS&version=2.0.0&request=GetFeature&TYPENAMES=cp:CadastralParcel&SRSNAME=EPSG:25830&BBOX=${minX.toFixed(2)},${minY.toFixed(2)},${maxX.toFixed(2)},${maxY.toFixed(2)},EPSG:25830`;
+
+            let xmlTexto = "";
+            try {
+                const res = await fetchConTimeout(wfsUrl, { method: "GET" }, 12000);
+                if (res.ok) xmlTexto = await res.text();
+            } catch (_) {}
+
+            let anillos = xmlTexto ? extraerAnillosUtmDeGml(xmlTexto) : [];
+
+            if (anillos.length > 0) {
+                const filtrados = anillos.filter(anillo =>
+                    anillo.some(pt => {
+                        const ll = utmToLatLon(pt.x, pt.y, 30);
+                        return puntoEnPoligono(ll.lat, ll.lng, verticesLatLng);
+                    })
+                );
+                if (filtrados.length > 0) anillos = filtrados;
+            }
+
+            if (anillos.length > 0) return anillos;
+
+            const centroLat = verticesLatLng.reduce((s, p) => s + p.lat, 0) / verticesLatLng.length;
+            const centroLng = verticesLatLng.reduce((s, p) => s + p.lng, 0) / verticesLatLng.length;
+            const puntosMuestra = [{ lat: centroLat, lng: centroLng }, ...verticesLatLng];
+            const refs = new Set();
+
+            for (const p of puntosMuestra) {
+                try {
+                    const rcUrl = `https://ovc.catastro.meh.es/ovcservweb/OVCSWLocalizacionRC/OVCCoordenadas.asmx/Consulta_RCCOOR?SRS=EPSG:4326&Coordenada_X=${p.lng.toFixed(6)}&Coordenada_Y=${p.lat.toFixed(6)}`;
+                    const resRc = await fetchConTimeout(rcUrl, { method: "GET" }, 9000);
+                    if (!resRc.ok) continue;
+                    const txtRc = await resRc.text();
+                    const xmlRc = new DOMParser().parseFromString(txtRc, "text/xml");
+                    const pc1 = xmlRc.getElementsByTagName("pc1")[0]?.textContent?.trim() || "";
+                    const pc2 = xmlRc.getElementsByTagName("pc2")[0]?.textContent?.trim() || "";
+                    if (pc1 && pc2) refs.add(pc1 + pc2);
+                } catch (_) {}
+            }
+
+            const anillosPorRef = [];
+            for (const ref of refs) {
+                try {
+                    const gmlUrl = `https://ovc.catastro.meh.es/INSPIRE/wfsCP.aspx?service=WFS&version=2.0.0&request=GetFeature&STOREDQUERIE_ID=GetParcel&REFCAT=${encodeURIComponent(ref)}&SRSNAME=EPSG:25830`;
+                    const resGml = await fetchConTimeout(gmlUrl, { method: "GET" }, 10000);
+                    if (!resGml.ok) continue;
+                    const gmlTxt = await resGml.text();
+                    anillosPorRef.push(...extraerAnillosUtmDeGml(gmlTxt));
+                } catch (_) {}
+            }
+
+            if (anillosPorRef.length > 0) return anillosPorRef;
+
+            throw new Error("Catastro no devolvió parcelas en ese polígono (puede ser bloqueo CORS del navegador o zona sin cobertura WFS).");
         }
 
         async function actualizarParcelaEnSupabase(info, textoVertices) {
@@ -849,7 +977,7 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
                 sha = info?.sha || null;
             }
             const body = {
-                message: `Actualizar parcela ${rutaRelativa}`,
+                message: `Actualizar parcela ${rutaRelativa} desde Catastro`,
                 content: toBase64Utf8(contenido),
                 branch: GITHUB_BRANCH
             };
@@ -913,7 +1041,7 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
             });
             const status = document.getElementById('parcela-hud-status');
             if (status) {
-                status.textContent = `◇ ${estadoEdicionParcela.info.nombre}: ${pts.length} vértice(s). Toca el mapa para añadir.`;
+                status.textContent = `◇ ${estadoEdicionParcela.info.nombre}: ${pts.length} vértice(s). Toca el mapa para rodear la zona de Catastro.`;
             }
         }
 
@@ -965,19 +1093,21 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
                 if (!estadoEdicionParcela || estadoEdicionParcela.guardando) return;
                 const { keyId, info, vertices } = estadoEdicionParcela;
                 if (vertices.length < 3) {
-                    if (statusEl) statusEl.textContent = "Necesitas al menos 3 vértices para formar la parcela.";
+                    if (statusEl) statusEl.textContent = "Necesitas al menos 3 vértices para consultar Catastro.";
                     return;
                 }
 
                 estadoEdicionParcela.guardando = true;
                 btnSave.disabled = true;
-                if (statusEl) statusEl.textContent = "Generando .dxf y .gml, actualizando Supabase...";
-
-                const dxfContent = generarDxfParcela(vertices, info.nombre);
-                const gmlContent = generarGmlParcela(vertices, info.nombre);
-                const textoVertices = extraerTextoVerticesDesdeLatLng(vertices);
+                if (statusEl) statusEl.textContent = "Consultando parcelas en Catastro...";
 
                 try {
+                    const anillosCatastroUtm = await consultarParcelasCatastroEnPoligono(vertices);
+                    const dxfContent = generarDxfDesdeAnillosUtm(anillosCatastroUtm, info.nombre);
+                    const gmlContent = generarGmlDesdeAnillosUtm(anillosCatastroUtm, info.nombre);
+                    const textoVertices = formatearParesUtmParaSupabase(anillosCatastroUtm);
+
+                    if (statusEl) statusEl.textContent = `Encontrada(s) ${anillosCatastroUtm.length} parcela(s). Guardando en Supabase...`;
                     await actualizarParcelaEnSupabase(info, textoVertices);
                     info.gmlDxf = textoVertices;
 
@@ -1000,7 +1130,7 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
 
                     salirModoEdicionParcela();
                     dibujarParcelaEnMapa(keyId, textoVertices, info.nombre, info.kmlUrl, true);
-                    alert(`Parcela sustituida en Supabase${avisoGithub}`);
+                    alert(`Parcela(s) de Catastro (${anillosCatastroUtm.length}) guardada(s) en Supabase${avisoGithub}`);
                 } catch (err) {
                     estadoEdicionParcela.guardando = false;
                     btnSave.disabled = false;
@@ -1199,7 +1329,7 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
             return out;
         }
 
-        function normalizarRespuestaResolver(data, fallbackUrl, fuenteLog = "API") {
+        function normalizarRespuestaResolver(data, fallbackUrl) {
             if (!data || typeof data !== 'object') return null;
             const urlFinal = String(data?.url_final || data?.finalUrl || data?.final_url || data?.resolved_url || data?.url || "").trim();
             const infoLugar = extraerLugarYDireccionDesdeUrlMaps(urlFinal || fallbackUrl);
@@ -1265,7 +1395,7 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
             const res = await fetchConTimeout(`${EXPAND_MAPS_URL}${sep}url=${encodeURIComponent(url)}`, { method: "GET", cache: "no-store" }, 7500);
             const data = await res.json().catch(() => null);
             if (!res.ok) return { ok: false, error: (data && (data.error || data.detail)) || `HTTP ${res.status}` };
-            return normalizarRespuestaResolver(data, url, "expand.js") || { ok: false, error: "No se recibieron coordenadas ni URL final." };
+            return normalizarRespuestaResolver(data, url) || { ok: false, error: "No se recibieron coordenadas ni URL final." };
         }
 
         async function resolverEnlaceMapsVercel(rawUrl, opts = {}) {
@@ -1284,7 +1414,7 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
                     }
                     const data = await res.json().catch(() => null);
                     if (res.ok) {
-                        const normalizado = normalizarRespuestaResolver(data, url, "resolver_maps.py");
+                        const normalizado = normalizarRespuestaResolver(data, url);
                         if (normalizado && coordsEnRegionMalaga(normalizado.lat, normalizado.lng)) return normalizado;
                         if (normalizado) mejorResultado = normalizado;
                     }
