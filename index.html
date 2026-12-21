@@ -148,6 +148,9 @@
             cursor: pointer;
             text-decoration: none;
             box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
         }
         .pill-btn:active { opacity: 0.8; }
 
@@ -266,7 +269,7 @@
             background: rgba(12, 14, 22, 0.95);
             border: 1px solid rgba(255, 255, 255, 0.35);
             border-radius: 999px;
-            padding: 3px 6px 3px 10px;
+            padding: 3px 10px;
         }
         .browser-bar-prefix { font-size: 11px; opacity: 0.85; user-select: none; }
         .browser-bar input {
@@ -279,7 +282,6 @@
             outline: none;
             padding: 4px 2px;
         }
-        .browser-bar-btn.secondary { background: #111827; border: 1px solid rgba(255, 255, 255, 0.45); color: #ffffff; border-radius: 999px; padding: 4px 8px; font-size: 11px; font-weight: bold; cursor: pointer; white-space: nowrap; }
 
         .visor-satelite-box {
             display: flex;
@@ -332,6 +334,41 @@
         .modal-bar-btn.cancelar { background: #000000; color: #ffffff; }
         .modal-bar-msg { font-size: 11px; color: #93c5fd; min-height: 14px; line-height: 1.25; word-break: break-word; }
         .modal-bar-msg.error { color: #fca5a5; }
+
+        #parcela-editor-hud {
+            position: fixed;
+            left: 50%;
+            bottom: 74px;
+            transform: translateX(-50%);
+            z-index: 2600;
+            background: rgba(18, 22, 34, 0.96);
+            color: #ffffff;
+            border: 1.5px solid #00ff00;
+            border-radius: 14px;
+            padding: 8px 12px;
+            box-shadow: 0 8px 24px rgba(0,0,0,0.6);
+            display: none;
+            flex-direction: column;
+            gap: 6px;
+            width: min(94vw, 380px);
+            box-sizing: border-box;
+            font-size: 12px;
+        }
+        #parcela-editor-hud.show { display: flex; }
+        .parcela-hud-actions { display: flex; gap: 6px; }
+        .parcela-hud-btn {
+            flex: 1;
+            padding: 6px 8px;
+            border-radius: 10px;
+            border: 1px solid #ffffff;
+            font-weight: bold;
+            font-size: 11px;
+            cursor: pointer;
+            color: #ffffff;
+            background: #1f2937;
+        }
+        .parcela-hud-btn.ok { background: #15803d; }
+        .parcela-hud-btn.cancel { background: #991b1b; }
 
         .custom-pin { background: transparent; border: none; }
         .pin-wrapper { position: relative; width: 20px; height: 27px; }
@@ -451,6 +488,15 @@
 </head>
 <body>
     <div id="pull-refresh-indicator">⬇️ Desliza para actualizar</div>
+    <div id="parcela-editor-hud">
+        <div id="parcela-hud-status">◇ Toca el mapa para marcar vértices de la nueva parcela (mín. 3).</div>
+        <div class="parcela-hud-actions">
+            <button id="btn-parcela-undo" type="button" class="parcela-hud-btn">↩ Deshacer</button>
+            <button id="btn-parcela-save" type="button" class="parcela-hud-btn ok">💾 Sustituir</button>
+            <button id="btn-parcela-cancel" type="button" class="parcela-hud-btn cancel">✖ Cancelar</button>
+        </div>
+    </div>
+
     <div id="custom-dropdown-container">
         <div class="dropdown-header" onclick="document.getElementById('custom-dropdown-list').classList.toggle('show')">
             <span id="dropdown-title">📍 Seleccionar Obra...</span><small>▼</small>
@@ -478,6 +524,11 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
   SUPABASE_URL: "https://xmqydufrbseyenfixyhv.supabase.co",
   SUPABASE_KEY: "sb_publishable__H-o4tH5F21WrMMepUEASA_gHz_WVxs",
   GITHUB_BASE_RAW: "https://raw.githubusercontent.com/ECTIKAS/OBRAS_TopView/main/01-OBRAS%20TOPVIEW%20WEB",
+  GITHUB_REPO_OWNER: "ECTIKAS",
+  GITHUB_REPO_NAME: "OBRAS_TopView",
+  GITHUB_BRANCH: "main",
+  GITHUB_FOLDER_PREFIX: "01-OBRAS TOPVIEW WEB",
+  GITHUB_UPLOAD_API_URL: "",
   GITHUB_SW_URL: "https://raw.githubusercontent.com/ECTIKAS/OBRAS_TopView/main/sw.js",
   GITHUB_INDEX_URL: "https://raw.githubusercontent.com/ECTIKAS/OBRAS_TopView/main/index-OBRAS%20TOPVIEW%20WEB_6.html",
   RESOLVER_MAPS_URL: "https://topview-maps-api-zeta.vercel.app/api/resolver_maps",
@@ -487,24 +538,31 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
     <script>
         const DURACION_PULSACION_PARCELA_MS = 4000;
-        const TOLERANCIA_MOVIMIENTO_HOLD_PX = 20;
+        const DURACION_PULSACION_EDIT_PARCELA_MS = 1600;
         const DURACION_PULSACION_NOTAS_BAR_MS = 2000;
+        const ZOOM_BAR_SELECCIONADO = 16.5;
         const COSTA_DEL_SOL_CENTER = { lat: 36.60, lng: -4.65, zoom: 11 };
 
         const _APP_ENV = (typeof window !== "undefined" && window.__TOPVIEW_CONFIG__) || {};
         const SUPABASE_URL = _APP_ENV.SUPABASE_URL || "";
         const SUPABASE_KEY = _APP_ENV.SUPABASE_KEY || "";
         const GITHUB_BASE_RAW = _APP_ENV.GITHUB_BASE_RAW || "https://raw.githubusercontent.com/ECTIKAS/OBRAS_TopView/main/01-OBRAS%20TOPVIEW%20WEB";
+        const GITHUB_REPO_OWNER = _APP_ENV.GITHUB_REPO_OWNER || "ECTIKAS";
+        const GITHUB_REPO_NAME = _APP_ENV.GITHUB_REPO_NAME || "OBRAS_TopView";
+        const GITHUB_BRANCH = _APP_ENV.GITHUB_BRANCH || "main";
+        const GITHUB_FOLDER_PREFIX = _APP_ENV.GITHUB_FOLDER_PREFIX || "01-OBRAS TOPVIEW WEB";
+        const GITHUB_UPLOAD_API_URL = _APP_ENV.GITHUB_UPLOAD_API_URL || "";
         const GITHUB_SW_URL = _APP_ENV.GITHUB_SW_URL || "https://raw.githubusercontent.com/ECTIKAS/OBRAS_TopView/main/sw.js";
         const GITHUB_INDEX_URL = _APP_ENV.GITHUB_INDEX_URL || "";
         const RESOLVER_MAPS_URL = _APP_ENV.RESOLVER_MAPS_URL || "";
         const EXPAND_MAPS_URL = _APP_ENV.EXPAND_MAPS_URL || "https://topview-maps-api-zeta.vercel.app/api/expand";
 
+        let githubSessionToken = "";
+
         function registrarLogResolucion(plataforma, archivoORuta, accion, detalle = "") {
             const ahora = new Date();
             const hhmmss = ahora.toTimeString().slice(0, 8);
-            const linea = `[${hhmmss}] [${plataforma} | ${archivoORuta}] ${accion}${detalle ? ` -> ${detalle}` : ""}`;
-            console.log(linea);
+            console.log(`[${hhmmss}] [${plataforma} | ${archivoORuta}] ${accion}${detalle ? ` -> ${detalle}` : ""}`);
         }
 
         async function limpiarCacheAlIniciar() {
@@ -605,6 +663,8 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
         let userMarker = null, radioCirculos = [], primerCentrado = true, actualizandoVista = false;
         let barSeleccionadoKey = null, enlaceCompartidoPendiente = null;
 
+        let estadoEdicionParcela = null;
+
         const ZONAS_RADIO_GPS = [
             { radio: 100, color: "#e74c3c", label: "100 m" },
             { radio: 50,  color: "#e67e22", label: "50 m" },
@@ -628,6 +688,7 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
         const basesGroup = L.layerGroup().addTo(map);
         const baresGroup = L.layerGroup();
         const lineasBaresCercanosGroup = L.layerGroup().addTo(map);
+        const edicionParcelaGroup = L.layerGroup().addTo(map);
         let baresItems = [];
 
         const satelliteLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
@@ -684,6 +745,269 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
                 if (nombreObra && (await intentarPatch(`NOMBRE_OBRA=eq.${encodeURIComponent(nombreObra)}`, payload).catch(() => false))) return;
             }
         }
+
+        function latLonToUtm30(lat, lng) {
+            const a = 6378137.0, f = 1 / 298.257223563, k0 = 0.9996;
+            const e2 = 2 * f - f * f, ep2 = e2 / (1 - e2);
+            const latRad = lat * Math.PI / 180, lonRad = lng * Math.PI / 180;
+            const lon0 = (-3) * Math.PI / 180;
+            const N = a / Math.sqrt(1 - e2 * Math.sin(latRad) ** 2);
+            const T = Math.tan(latRad) ** 2, C = ep2 * Math.cos(latRad) ** 2;
+            const A = (lonRad - lon0) * Math.cos(latRad);
+            const M = a * ((1 - e2 / 4 - 3 * e2 ** 2 / 64 - 5 * e2 ** 3 / 256) * latRad
+                - (3 * e2 / 8 + 3 * e2 ** 2 / 32 + 45 * e2 ** 3 / 1024) * Math.sin(2 * latRad)
+                + (15 * e2 ** 2 / 256 + 45 * e2 ** 3 / 1024) * Math.sin(4 * latRad)
+                - (35 * e2 ** 3 / 3072) * Math.sin(6 * latRad));
+            const easting = k0 * N * (A + (1 - T + C) * A ** 3 / 6 + (5 - 18 * T + T ** 2 + 72 * C - 58 * ep2) * A ** 5 / 120) + 500000;
+            let northing = k0 * (M + N * Math.tan(latRad) * (A ** 2 / 2 + (5 - T + 9 * C + 4 * C ** 2) * A ** 4 / 24 + (61 - 58 * T + T ** 2 + 600 * C - 330 * ep2) * A ** 6 / 720));
+            if (lat < 0) northing += 10000000;
+            return { x: easting, y: northing };
+        }
+
+        function generarDxfParcela(verticesLatLng, nombreObra) {
+            const cerrados = [...verticesLatLng, verticesLatLng[0]];
+            const utmPts = cerrados.map(p => latLonToUtm30(p.lat, p.lng));
+            const lines = ["0", "SECTION", "2", "ENTITIES", "0", "LWPOLYLINE", "8", escapeHtml(nombreObra || "PARCELA"), "90", String(utmPts.length), "70", "1"];
+            for (const pt of utmPts) {
+                lines.push("10", pt.x.toFixed(3), "20", pt.y.toFixed(3));
+            }
+            lines.push("0", "ENDSEC", "0", "EOF");
+            return lines.join("\n");
+        }
+
+        function generarGmlParcela(verticesLatLng, nombreObra) {
+            const cerrados = [...verticesLatLng, verticesLatLng[0]];
+            const utmPts = cerrados.map(p => latLonToUtm30(p.lat, p.lng));
+            const posList = utmPts.map(pt => `${pt.x.toFixed(3)} ${pt.y.toFixed(3)}`).join(" ");
+            return `<?xml version="1.0" encoding="UTF-8"?>
+<gml:Polygon xmlns:gml="http://www.opengis.net/gml/3.2" srsName="EPSG:25830">
+  <gml:description>${escapeHtml(nombreObra || "PARCELA")}</gml:description>
+  <gml:exterior>
+    <gml:LinearRing>
+      <gml:posList srsDimension="2">${posList}</gml:posList>
+    </gml:LinearRing>
+  </gml:exterior>
+</gml:Polygon>`;
+        }
+
+        function extraerTextoVerticesDesdeLatLng(verticesLatLng) {
+            const cerrados = [...verticesLatLng, verticesLatLng[0]];
+            return cerrados
+                .map(p => {
+                    const utm = latLonToUtm30(p.lat, p.lng);
+                    return `${utm.x.toFixed(3)},${utm.y.toFixed(3)}`;
+                })
+                .join(" ");
+        }
+
+        async function actualizarParcelaEnSupabase(info, textoVertices) {
+            const headers = {
+                "apikey": SUPABASE_KEY,
+                "Authorization": `Bearer ${SUPABASE_KEY}`,
+                "Content-Type": "application/json",
+                "Prefer": "return=representation"
+            };
+            const filtros = [
+                info.idObra ? `ID=eq.${encodeURIComponent(info.idObra)}` : null,
+                info.nombre ? `NOMBRE_OBRA=eq.${encodeURIComponent(info.nombre)}` : null
+            ].filter(Boolean);
+
+            for (const payload of [{ "GML_DXF": textoVertices }, { "gml_dxf": textoVertices }]) {
+                for (const filtro of filtros) {
+                    const res = await fetch(`${SUPABASE_URL}/rest/v1/resumen_obras?${filtro}`, {
+                        method: "PATCH",
+                        headers,
+                        body: JSON.stringify(payload)
+                    });
+                    if (res.ok) {
+                        const data = await res.json().catch(() => []);
+                        if (Array.isArray(data) && data.length > 0) return;
+                    }
+                }
+            }
+            throw new Error("Supabase rechazó o no encontró la fila en resumen_obras (revisa RLS/permisos).");
+        }
+
+        function toBase64Utf8(texto) {
+            const bytes = new TextEncoder().encode(texto);
+            let bin = "";
+            for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+            return btoa(bin);
+        }
+
+        async function subirArchivoGithubContents(rutaRelativa, contenido, token) {
+            const apiBase = `https://api.github.com/repos/${encodeURIComponent(GITHUB_REPO_OWNER)}/${encodeURIComponent(GITHUB_REPO_NAME)}/contents/${rutaRelativa.split('/').map(encodeURIComponent).join('/')}`;
+            const headers = {
+                "Authorization": `Bearer ${token}`,
+                "Accept": "application/vnd.github+json",
+                "Content-Type": "application/json"
+            };
+            let sha = null;
+            const getRes = await fetch(`${apiBase}?ref=${encodeURIComponent(GITHUB_BRANCH)}`, { headers });
+            if (getRes.ok) {
+                const info = await getRes.json().catch(() => null);
+                sha = info?.sha || null;
+            }
+            const body = {
+                message: `Actualizar parcela ${rutaRelativa}`,
+                content: toBase64Utf8(contenido),
+                branch: GITHUB_BRANCH
+            };
+            if (sha) body.sha = sha;
+            const putRes = await fetch(apiBase, { method: "PUT", headers, body: JSON.stringify(body) });
+            if (!putRes.ok) {
+                const errTxt = await putRes.text().catch(() => "");
+                throw new Error(`GitHub ${rutaRelativa}: HTTP ${putRes.status} ${errTxt.slice(0, 140)}`);
+            }
+        }
+
+        async function sobrescribirArchivosParcelaEnGithub(nombreObra, dxfContent, gmlContent) {
+            const rutaDxf = `${GITHUB_FOLDER_PREFIX}/${nombreObra}/${nombreObra}.dxf`;
+            const rutaGml = `${GITHUB_FOLDER_PREFIX}/${nombreObra}/${nombreObra}.gml`;
+
+            if (GITHUB_UPLOAD_API_URL) {
+                const res = await fetch(GITHUB_UPLOAD_API_URL, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        obra: nombreObra,
+                        branch: GITHUB_BRANCH,
+                        dxfPath: rutaDxf,
+                        gmlPath: rutaGml,
+                        dxfContent,
+                        gmlContent
+                    })
+                });
+                if (!res.ok) throw new Error(`API subida GitHub HTTP ${res.status}`);
+                return;
+            }
+
+            if (!githubSessionToken) {
+                const entrada = window.prompt(
+                    "Token de GitHub (solo en memoria para esta sesión) para sobrescribir .dxf y .gml, o cancela para omitir GitHub:"
+                );
+                if (!entrada || !entrada.trim()) {
+                    throw new Error("Subida a GitHub omitida (sin token).");
+                }
+                githubSessionToken = entrada.trim();
+            }
+
+            await subirArchivoGithubContents(rutaDxf, dxfContent, githubSessionToken);
+            await subirArchivoGithubContents(rutaGml, gmlContent, githubSessionToken);
+        }
+
+        function refrescarVistaEdicionParcela() {
+            edicionParcelaGroup.clearLayers();
+            if (!estadoEdicionParcela) return;
+            const pts = estadoEdicionParcela.vertices;
+            if (pts.length >= 2) {
+                edicionParcelaGroup.addLayer(L.polyline(pts, { color: '#00ff00', weight: 3, dashArray: '6,4' }));
+            }
+            if (pts.length >= 3) {
+                edicionParcelaGroup.addLayer(L.polygon(pts, { color: '#00ff00', weight: 2.5, fillColor: '#00ff00', fillOpacity: 0.22 }));
+            }
+            pts.forEach((p, idx) => {
+                edicionParcelaGroup.addLayer(
+                    L.circleMarker(p, { radius: 6, color: '#ffffff', weight: 2, fillColor: idx === 0 ? '#22c55e' : '#eab308', fillOpacity: 1 })
+                );
+            });
+            const status = document.getElementById('parcela-hud-status');
+            if (status) {
+                status.textContent = `◇ ${estadoEdicionParcela.info.nombre}: ${pts.length} vértice(s). Toca el mapa para añadir.`;
+            }
+        }
+
+        function salirModoEdicionParcela() {
+            if (estadoEdicionParcela?.onMapClick) {
+                map.off('click', estadoEdicionParcela.onMapClick);
+            }
+            estadoEdicionParcela = null;
+            edicionParcelaGroup.clearLayers();
+            document.getElementById('parcela-editor-hud')?.classList.remove('show');
+        }
+
+        function iniciarModoSeleccionParcela(keyId) {
+            const info = datosUbicacionesMenu[keyId];
+            if (!info) return;
+            salirModoEdicionParcela();
+            map.closePopup();
+
+            const onMapClick = (e) => {
+                if (!estadoEdicionParcela || estadoEdicionParcela.guardando) return;
+                estadoEdicionParcela.vertices.push(e.latlng);
+                refrescarVistaEdicionParcela();
+            };
+
+            estadoEdicionParcela = { keyId, info, vertices: [], onMapClick, guardando: false };
+            map.on('click', onMapClick);
+            document.getElementById('parcela-editor-hud')?.classList.add('show');
+            refrescarVistaEdicionParcela();
+        }
+
+        (function configurarControlesEdicionParcela() {
+            const btnUndo = document.getElementById('btn-parcela-undo');
+            const btnSave = document.getElementById('btn-parcela-save');
+            const btnCancel = document.getElementById('btn-parcela-cancel');
+            const statusEl = document.getElementById('parcela-hud-status');
+
+            btnUndo?.addEventListener('click', () => {
+                if (!estadoEdicionParcela || estadoEdicionParcela.guardando) return;
+                estadoEdicionParcela.vertices.pop();
+                refrescarVistaEdicionParcela();
+            });
+
+            btnCancel?.addEventListener('click', () => {
+                if (estadoEdicionParcela?.guardando) return;
+                salirModoEdicionParcela();
+            });
+
+            btnSave?.addEventListener('click', async () => {
+                if (!estadoEdicionParcela || estadoEdicionParcela.guardando) return;
+                const { keyId, info, vertices } = estadoEdicionParcela;
+                if (vertices.length < 3) {
+                    if (statusEl) statusEl.textContent = "Necesitas al menos 3 vértices para formar la parcela.";
+                    return;
+                }
+
+                estadoEdicionParcela.guardando = true;
+                btnSave.disabled = true;
+                if (statusEl) statusEl.textContent = "Generando .dxf y .gml, actualizando Supabase...";
+
+                const dxfContent = generarDxfParcela(vertices, info.nombre);
+                const gmlContent = generarGmlParcela(vertices, info.nombre);
+                const textoVertices = extraerTextoVerticesDesdeLatLng(vertices);
+
+                try {
+                    await actualizarParcelaEnSupabase(info, textoVertices);
+                    info.gmlDxf = textoVertices;
+
+                    let avisoGithub = "";
+                    try {
+                        await sobrescribirArchivosParcelaEnGithub(info.nombre, dxfContent, gmlContent);
+                        avisoGithub = " y GitHub sobrescrito.";
+                    } catch (errGh) {
+                        avisoGithub = ` (GitHub: ${errGh.message || errGh})`;
+                    }
+
+                    if (capasParcelas[keyId]) {
+                        parcelasGroup.removeLayer(capasParcelas[keyId]);
+                        delete capasParcelas[keyId];
+                    }
+                    if (etiquetasParcela[keyId]) {
+                        parcelasGroup.removeLayer(etiquetasParcela[keyId]);
+                        delete etiquetasParcela[keyId];
+                    }
+
+                    salirModoEdicionParcela();
+                    dibujarParcelaEnMapa(keyId, textoVertices, info.nombre, info.kmlUrl, true);
+                    alert(`Parcela sustituida en Supabase${avisoGithub}`);
+                } catch (err) {
+                    estadoEdicionParcela.guardando = false;
+                    btnSave.disabled = false;
+                    if (statusEl) statusEl.textContent = `Error: ${err.message || err}`;
+                }
+            });
+        })();
 
         function marcarObraSeleccionadaEnDropdown(keyId) {
             document.querySelectorAll('#custom-dropdown-list .dropdown-item').forEach(el => el.classList.remove('selected'));
@@ -755,7 +1079,7 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
             if (!map.hasLayer(baresGroup)) map.addLayer(baresGroup);
             if (centrar && Number.isFinite(barItem.lat) && Number.isFinite(barItem.lng)) {
                 map.stop();
-                map.flyTo([barItem.lat, barItem.lng], 18.75, { duration: 1.8, easeLinearity: 0.2 });
+                map.flyTo([barItem.lat, barItem.lng], ZOOM_BAR_SELECCIONADO, { duration: 1.6, easeLinearity: 0.2 });
             }
             barItem.marker?.openPopup();
         }
@@ -813,7 +1137,6 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
                     if (coordsValidas(lat, lng)) return { lat, lng, patron: p.nombre };
                 }
             }
-
             if (!/^https?:\/\//i.test(texto.trim())) {
                 const mDir = texto.match(/^\s*(-?\d{1,2}(?:\.\d+)?)\s*[,;\s]+\s*(-?\d{1,3}(?:\.\d+)?)\s*$/);
                 if (mDir) {
@@ -862,16 +1185,13 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
             const calleNum = partesDir[0] || "";
             const cp = partesDir.find(p => /\b29\d{3}\b/.test(p)) || "";
             const zonaFinal = (zona || partesDir.find(p => /campanillas|málaga|malaga/i.test(p)) || "").trim();
-
             const lista = [
                 [calleNum, cp, "Málaga, España"].filter(Boolean).join(", "),
                 [calleNum, zonaFinal, "Málaga, España"].filter(Boolean).join(", "),
                 [zonaFinal, "Málaga, España"].filter(Boolean).join(", "),
                 (!esNombreDesconocido(nombre) ? [nombre, zonaFinal, "Málaga, España"].filter(Boolean).join(", ") : "")
             ].filter(Boolean);
-
-            const out = [];
-            const vistas = new Set();
+            const out = [], vistas = new Set();
             for (const q of lista) {
                 const k = q.toLowerCase();
                 if (!vistas.has(k)) { vistas.add(k); out.push(q); }
@@ -883,29 +1203,17 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
             if (!data || typeof data !== 'object') return null;
             const urlFinal = String(data?.url_final || data?.finalUrl || data?.final_url || data?.resolved_url || data?.url || "").trim();
             const infoLugar = extraerLugarYDireccionDesdeUrlMaps(urlFinal || fallbackUrl);
-
             const latApi = data?.lat ?? data?.latitude;
             const lngApi = data?.lng ?? data?.lon ?? data?.longitude;
             const coordsApiValidas = coordsEnRegionMalaga(latApi, lngApi);
-            if (latApi !== undefined || lngApi !== undefined) {
-                if (!coordsValidas(latApi, lngApi)) {
-                    registrarLogResolucion("Filtro", "coordsEnRegionMalaga", "DESCARTADO", `${fuenteLog} devolvió ${latApi},${lngApi} (0,0 o inválido)`);
-                } else if (!coordsApiValidas) {
-                    registrarLogResolucion("Filtro", "coordsEnRegionMalaga", "DESCARTADO", `${fuenteLog} devolvió ${latApi},${lngApi} fuera de Málaga/Andalucía`);
-                }
-            }
-
             const coordsFromUrl = extraerLatLngDeTexto(urlFinal) || extraerLatLngDeTexto(fallbackUrl);
             const coords = coordsFromUrl || (coordsApiValidas ? { lat: Number(latApi), lng: Number(lngApi) } : null);
-
             const esUrlUtil = /^https?:\/\//i.test(urlFinal) && urlFinal !== fallbackUrl;
             if (!esUrlUtil && !coords && !infoLugar.nombre) return null;
-
             const nombreApi = String(data?.nombre || data?.title || "").trim();
             const nombreLimpio = pareceCoordenadaTexto(nombreApi) ? "" : nombreApi;
             const zonaApi = String(data?.zona || data?.address || "").trim();
             const zonaLimpia = pareceCoordenadaTexto(zonaApi) ? "" : zonaApi;
-
             return {
                 ok: true,
                 lat: coords ? coords.lat : NaN,
@@ -920,59 +1228,33 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
         async function fetchConTimeout(url, options = {}, timeoutMs = 7500) {
             const controller = new AbortController();
             const timer = setTimeout(() => controller.abort(), timeoutMs);
-            try {
-                return await fetch(url, { ...options, signal: controller.signal });
-            } finally {
-                clearTimeout(timer);
-            }
+            try { return await fetch(url, { ...options, signal: controller.signal }); }
+            finally { clearTimeout(timer); }
         }
 
         async function buscarZonaPorCoordsNominatim(lat, lng) {
             if (!coordsValidas(lat, lng)) return "";
             const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=16&addressdetails=1&lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lng)}`;
-            registrarLogResolucion("OSM/Nominatim", "nominatim.openstreetmap.org/reverse", "GET zona por coords", `${Number(lat).toFixed(6)}, ${Number(lng).toFixed(6)}`);
             try {
                 const res = await fetchConTimeout(url, { method: "GET", headers: { "Accept": "application/json" } }, 6500);
                 const data = await res.json().catch(() => null);
                 const addr = data?.address || {};
-                const zona = addr.suburb || addr.neighbourhood || addr.quarter || addr.city_district || addr.town || addr.village || addr.city || addr.municipality || addr.county || "";
-                const limpia = String(zona || "").trim();
-                registrarLogResolucion("OSM/Nominatim", "nominatim.openstreetmap.org/reverse", `HTTP ${res.status}`, `zona="${limpia || "-"}"`);
-                return limpia;
-            } catch (err) {
-                registrarLogResolucion("OSM/Nominatim", "nominatim.openstreetmap.org/reverse", "ERROR", err?.message || "timeout");
-                return "";
-            }
+                return String(addr.suburb || addr.neighbourhood || addr.quarter || addr.city_district || addr.town || addr.village || addr.city || addr.municipality || addr.county || "").trim();
+            } catch (_) { return ""; }
         }
 
         async function buscarPorCalleYZonaEnNominatim(consultas, urlBase = "") {
             for (const q of consultas) {
                 const nomUrl = `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=es&viewbox=-5.6,37.1,-3.8,36.2&bounded=0&q=${encodeURIComponent(q)}`;
-                registrarLogResolucion("OSM/Nominatim", "nominatim.openstreetmap.org/search", "GET geocoding calle/zona", `q="${q}"`);
                 try {
-                    const res = await fetchConTimeout(nomUrl, {
-                        method: "GET",
-                        headers: { "Accept": "application/json" }
-                    }, 6500);
+                    const res = await fetchConTimeout(nomUrl, { method: "GET", headers: { "Accept": "application/json" } }, 6500);
                     const arr = await res.json().catch(() => null);
-                    registrarLogResolucion("OSM/Nominatim", "nominatim.openstreetmap.org/search", `HTTP ${res.status}`, `resultados=${Array.isArray(arr) ? arr.length : 0}`);
                     const item = Array.isArray(arr) ? arr[0] : null;
                     if (!item) continue;
-                    const lat = parseFloat(item.lat);
-                    const lng = parseFloat(item.lon);
-                    if (!coordsEnRegionMalaga(lat, lng)) {
-                        registrarLogResolucion("Filtro", "coordsEnRegionMalaga", "DESCARTADO", `Nominatim ${lat},${lng} fuera de región`);
-                        continue;
-                    }
-                    registrarLogResolucion("OSM/Nominatim", "nominatim.openstreetmap.org/search", "ACEPTADO", `${lat.toFixed(6)}, ${lng.toFixed(6)}`);
-                    return {
-                        lat,
-                        lng,
-                        urlFinal: urlBase || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`
-                    };
-                } catch (err) {
-                    registrarLogResolucion("OSM/Nominatim", "nominatim.openstreetmap.org/search", "ERROR", err?.message || "timeout");
-                }
+                    const lat = parseFloat(item.lat), lng = parseFloat(item.lon);
+                    if (!coordsEnRegionMalaga(lat, lng)) continue;
+                    return { lat, lng, urlFinal: urlBase || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}` };
+                } catch (_) {}
             }
             return null;
         }
@@ -980,86 +1262,47 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
         async function consultarExpandJs(url) {
             if (!EXPAND_MAPS_URL) return null;
             const sep = EXPAND_MAPS_URL.includes('?') ? '&' : '?';
-            const fullUrl = `${EXPAND_MAPS_URL}${sep}url=${encodeURIComponent(url)}`;
-            registrarLogResolucion("Vercel", "expand.js (/api/expand)", "GET expandir enlace", fullUrl);
-            const res = await fetchConTimeout(fullUrl, { method: "GET", cache: "no-store" }, 7500);
+            const res = await fetchConTimeout(`${EXPAND_MAPS_URL}${sep}url=${encodeURIComponent(url)}`, { method: "GET", cache: "no-store" }, 7500);
             const data = await res.json().catch(() => null);
-            registrarLogResolucion("Vercel", "expand.js (/api/expand)", `HTTP ${res.status}`, JSON.stringify(data || {}).slice(0, 220));
             if (!res.ok) return { ok: false, error: (data && (data.error || data.detail)) || `HTTP ${res.status}` };
-            const normalizado = normalizarRespuestaResolver(data, url, "expand.js");
-            return normalizado || { ok: false, error: (data && (data.error || data.detail)) || "No se recibieron coordenadas ni URL final." };
+            return normalizarRespuestaResolver(data, url, "expand.js") || { ok: false, error: "No se recibieron coordenadas ni URL final." };
         }
 
         async function resolverEnlaceMapsVercel(rawUrl, opts = {}) {
             const buscarFallbackTexto = opts.buscarFallbackTexto !== false;
             const url = (rawUrl || "").trim();
             if (!url) return { ok: false, error: "Enlace vacío." };
-
-            registrarLogResolucion("Frontend", "index.html", "INICIO resolución", url);
             const localCoords = extraerLatLngDeTexto(url);
-            if (localCoords) {
-                registrarLogResolucion("Frontend", "extraerLatLngDeTexto", "Coords en URL", `${localCoords.lat},${localCoords.lng} (${localCoords.patron})`);
-            }
-
-            let ultimoError = null;
-            let mejorResultado = null;
+            let ultimoError = null, mejorResultado = null;
 
             if (RESOLVER_MAPS_URL) {
-                registrarLogResolucion("Vercel", "resolver_maps.py (/api/resolver_maps)", "POST enlace", RESOLVER_MAPS_URL);
                 try {
-                    let res = await fetchConTimeout(RESOLVER_MAPS_URL, {
-                        method: "POST",
-                        headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({ url }),
-                        cache: "no-store"
-                    }, 7500);
+                    let res = await fetchConTimeout(RESOLVER_MAPS_URL, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url }), cache: "no-store" }, 7500);
                     if (res.status === 405 || res.status === 404) {
                         const sep = RESOLVER_MAPS_URL.includes('?') ? '&' : '?';
-                        const getUrl = `${RESOLVER_MAPS_URL}${sep}url=${encodeURIComponent(url)}`;
-                        registrarLogResolucion("Vercel", "resolver_maps.py", `Fallback GET (${res.status})`, getUrl);
-                        res = await fetchConTimeout(getUrl, { method: "GET", cache: "no-store" }, 7500);
+                        res = await fetchConTimeout(`${RESOLVER_MAPS_URL}${sep}url=${encodeURIComponent(url)}`, { method: "GET", cache: "no-store" }, 7500);
                     }
                     const data = await res.json().catch(() => null);
-                    registrarLogResolucion("Vercel", "resolver_maps.py", `HTTP ${res.status}`, JSON.stringify(data || {}).slice(0, 220));
                     if (res.ok) {
                         const normalizado = normalizarRespuestaResolver(data, url, "resolver_maps.py");
-                        if (normalizado && coordsEnRegionMalaga(normalizado.lat, normalizado.lng)) {
-                            registrarLogResolucion("Frontend", "resolverEnlaceMapsVercel", "RESUELTO por resolver_maps.py", `${normalizado.lat},${normalizado.lng}`);
-                            return normalizado;
-                        }
+                        if (normalizado && coordsEnRegionMalaga(normalizado.lat, normalizado.lng)) return normalizado;
                         if (normalizado) mejorResultado = normalizado;
                     }
                     ultimoError = (data && (data.error || data.detail)) || `HTTP ${res.status}`;
-                } catch (err) {
-                    ultimoError = err?.name === "AbortError" ? "Tiempo de espera agotado en resolver_maps." : (err?.message || "Error de red.");
-                    registrarLogResolucion("Vercel", "resolver_maps.py", "ERROR", ultimoError);
-                }
+                } catch (err) { ultimoError = err?.message || "Error de red."; }
             }
 
-            const expandRes = await consultarExpandJs(url).catch(err => ({
-                ok: false,
-                error: err?.name === "AbortError" ? "Tiempo de espera agotado en expand." : (err?.message || "Error en /api/expand.")
-            }));
-            if (expandRes?.ok && coordsEnRegionMalaga(expandRes.lat, expandRes.lng)) {
-                registrarLogResolucion("Frontend", "resolverEnlaceMapsVercel", "RESUELTO por expand.js", `${expandRes.lat},${expandRes.lng}`);
-                return expandRes;
-            }
-            if (expandRes?.ok) {
-                mejorResultado = expandRes;
-                registrarLogResolucion("Frontend", "extraerLugarYDireccionDesdeUrlMaps", "Datos extraídos", `nombre="${mejorResultado.nombre || "DESCONOCIDO"}" | zona="${mejorResultado.zona}"`);
-            }
+            const expandRes = await consultarExpandJs(url).catch(err => ({ ok: false, error: err?.message || "Error en /api/expand." }));
+            if (expandRes?.ok && coordsEnRegionMalaga(expandRes.lat, expandRes.lng)) return expandRes;
+            if (expandRes?.ok) mejorResultado = expandRes;
 
             if (mejorResultado) {
                 if (buscarFallbackTexto && !coordsEnRegionMalaga(mejorResultado.lat, mejorResultado.lng)) {
-                    const consultas = construirConsultasCalleFrontend(mejorResultado.nombre, mejorResultado.direccion, mejorResultado.zona);
-                    const buscado = await buscarPorCalleYZonaEnNominatim(consultas, mejorResultado.urlFinal);
-                    if (buscado) {
-                        return { ...mejorResultado, lat: buscado.lat, lng: buscado.lng, urlFinal: buscado.urlFinal || mejorResultado.urlFinal };
-                    }
+                    const buscado = await buscarPorCalleYZonaEnNominatim(construirConsultasCalleFrontend(mejorResultado.nombre, mejorResultado.direccion, mejorResultado.zona), mejorResultado.urlFinal);
+                    if (buscado) return { ...mejorResultado, lat: buscado.lat, lng: buscado.lng, urlFinal: buscado.urlFinal || mejorResultado.urlFinal };
                 }
                 return mejorResultado;
             }
-
             if (localCoords) {
                 const infoLocal = extraerLugarYDireccionDesdeUrlMaps(url);
                 return { ok: true, lat: localCoords.lat, lng: localCoords.lng, urlFinal: url, nombre: infoLocal.nombre, direccion: infoLocal.direccion, zona: infoLocal.zona };
@@ -1070,15 +1313,15 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
         function obtenerCoordsContextoActual() {
             if (obraSeleccionadaId && datosUbicacionesMenu[obraSeleccionadaId]) {
                 const o = datosUbicacionesMenu[obraSeleccionadaId];
-                return { lat: o.lat, lng: o.lng, origen: `Obra: ${o.nombre}` };
+                return { lat: o.lat, lng: o.lng };
             }
             if (barSeleccionadoKey) {
                 const b = baresItems.find(x => x.keyBar === barSeleccionadoKey);
-                if (b && coordsValidas(b.lat, b.lng)) return { lat: b.lat, lng: b.lng, origen: `Bar: ${b.nombre}` };
+                if (b && coordsValidas(b.lat, b.lng)) return { lat: b.lat, lng: b.lng };
             }
-            if (ubicacionActiva && ultimaCoordsUsuario) return { lat: ultimaCoordsUsuario.lat, lng: ultimaCoordsUsuario.lng, origen: "Mi Ubicación GPS" };
+            if (ubicacionActiva && ultimaCoordsUsuario) return { lat: ultimaCoordsUsuario.lat, lng: ultimaCoordsUsuario.lng };
             const c = map.getCenter();
-            return { lat: c.lat, lng: c.lng, origen: "Centro del mapa" };
+            return { lat: c.lat, lng: c.lng };
         }
 
         function construirUrlGoogleMapsCostaDelSol() {
@@ -1089,8 +1332,7 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
             const urlMaps = construirUrlGoogleMapsCostaDelSol();
             if (/Android/i.test(navigator.userAgent || "")) {
                 const sinEsquema = urlMaps.replace(/^https?:\/\//i, "");
-                const intentUrl = `intent://${sinEsquema}#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(urlMaps)};end`;
-                window.open(intentUrl, "_blank", "noopener,noreferrer");
+                window.open(`intent://${sinEsquema}#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(urlMaps)};end`, "_blank", "noopener,noreferrer");
             } else {
                 window.open(urlMaps, "_blank", "noopener,noreferrer");
             }
@@ -1124,57 +1366,30 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
         }
 
         async function insertarBarEnSupabase(filaBar) {
-            const headersSupa = {
-                "apikey": SUPABASE_KEY, "Authorization": `Bearer ${SUPABASE_KEY}`,
-                "Content-Type": "application/json", "Prefer": "return=representation"
-            };
+            const headersSupa = { "apikey": SUPABASE_KEY, "Authorization": `Bearer ${SUPABASE_KEY}`, "Content-Type": "application/json", "Prefer": "return=representation" };
             for (let intento = 0; intento < 2; intento++) {
                 const nuevoId = await calcularSiguienteIdBares(headersSupa);
-                registrarLogResolucion("Supabase", "BBDD_BARES", `POST intento ${intento + 1}`, `ID=${nuevoId} | nombre="${filaBar.nombreBar}"`);
-                const payload = {
-                    "ID": nuevoId, "NOMBRE DE BAR": filaBar.nombreBar, "ZONA": filaBar.zona,
-                    "NOTAS": filaBar.notas, "UBICACIÓN": filaBar.ubicacion, "COORDENADAS": filaBar.coordenadas
-                };
-                const res = await fetch(`${SUPABASE_URL}/rest/v1/${encodeURIComponent("BBDD_BARES")}`, {
-                    method: "POST", headers: headersSupa, body: JSON.stringify(payload)
-                });
+                const payload = { "ID": nuevoId, "NOMBRE DE BAR": filaBar.nombreBar, "ZONA": filaBar.zona, "NOTAS": filaBar.notas, "UBICACIÓN": filaBar.ubicacion, "COORDENADAS": filaBar.coordenadas };
+                const res = await fetch(`${SUPABASE_URL}/rest/v1/${encodeURIComponent("BBDD_BARES")}`, { method: "POST", headers: headersSupa, body: JSON.stringify(payload) });
                 if (res.ok) {
                     const data = await res.json();
-                    registrarLogResolucion("Supabase", "BBDD_BARES", "GUARDADO OK", `ID=${nuevoId}`);
                     return Array.isArray(data) && data[0] ? data[0] : payload;
                 }
                 const errText = await res.text().catch(() => "");
-                if ((res.status === 409 || errText.includes("23505") || errText.includes("duplicate key")) && intento === 0) {
-                    registrarLogResolucion("Supabase", "BBDD_BARES", "23505 duplicado", "recalculando ID...");
-                    continue;
-                }
+                if ((res.status === 409 || errText.includes("23505")) && intento === 0) continue;
                 throw new Error(`HTTP ${res.status}${errText ? `: ${errText}` : ""}`);
             }
         }
 
         async function actualizarBarEnSupabase(barItem, cambios) {
-            const headersSupa = {
-                "apikey": SUPABASE_KEY,
-                "Authorization": `Bearer ${SUPABASE_KEY}`,
-                "Content-Type": "application/json",
-                "Prefer": "return=representation"
-            };
-            const payload = {
-                "NOMBRE DE BAR": cambios.nombre,
-                "ZONA": cambios.zona,
-                "NOTAS": cambios.notas,
-                "UBICACIÓN": cambios.ubicacion
-            };
+            const headersSupa = { "apikey": SUPABASE_KEY, "Authorization": `Bearer ${SUPABASE_KEY}`, "Content-Type": "application/json", "Prefer": "return=representation" };
+            const payload = { "NOMBRE DE BAR": cambios.nombre, "ZONA": cambios.zona, "NOTAS": cambios.notas, "UBICACIÓN": cambios.ubicacion };
             const filtros = [
                 barItem.id ? `ID=eq.${encodeURIComponent(String(barItem.id).trim())}` : null,
                 barItem.nombre ? `${encodeURIComponent("NOMBRE DE BAR")}=eq.${encodeURIComponent(barItem.nombre)}` : null
             ].filter(Boolean);
             for (const f of filtros) {
-                const res = await fetch(`${SUPABASE_URL}/rest/v1/${encodeURIComponent("BBDD_BARES")}?${f}`, {
-                    method: "PATCH",
-                    headers: headersSupa,
-                    body: JSON.stringify(payload)
-                });
+                const res = await fetch(`${SUPABASE_URL}/rest/v1/${encodeURIComponent("BBDD_BARES")}?${f}`, { method: "PATCH", headers: headersSupa, body: JSON.stringify(payload) });
                 if (res.ok) {
                     const data = await res.json().catch(() => []);
                     if (Array.isArray(data) && data.length > 0) return;
@@ -1192,26 +1407,11 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
             overlay.innerHTML = `
                 <div class="modal-bar-card" role="dialog" aria-modal="true">
                     <div class="modal-bar-title">✏️ Editar bar · ${escapeHtml(barItem.nombre || "Bar")}</div>
-                    <label class="modal-bar-field">
-                        NOMBRE DEL BAR
-                        <input id="input-edit-nombre-bar" class="modal-bar-input" type="text" value="${escapeHtml(barItem.nombre || "")}" autocomplete="off" />
-                    </label>
-                    <label class="modal-bar-field">
-                        ZONA
-                        <input id="input-edit-zona-bar" class="modal-bar-input" type="text" value="${escapeHtml(barItem.zona || "")}" autocomplete="off" />
-                    </label>
-                    <label class="modal-bar-field">
-                        UBICACIÓN (ENLACE)
-                        <input id="input-edit-ubicacion-bar" class="modal-bar-input" type="text" value="${escapeHtml(barItem.ubicacion || "")}" autocomplete="off" />
-                    </label>
-                    <label class="modal-bar-field">
-                        NOTAS
-                        <textarea id="input-edit-notas-bar" class="modal-bar-textarea">${escapeHtml(barItem.notas || "")}</textarea>
-                    </label>
-                    <label class="modal-bar-field">
-                        COORDENADAS (NO EDITABLES)
-                        <input id="input-edit-coords-bar" class="modal-bar-input" type="text" value="${escapeHtml(barItem.coordenadas || "-")}" readonly tabindex="-1" />
-                    </label>
+                    <label class="modal-bar-field">NOMBRE DEL BAR<input id="input-edit-nombre-bar" class="modal-bar-input" type="text" value="${escapeHtml(barItem.nombre || "")}" autocomplete="off" /></label>
+                    <label class="modal-bar-field">ZONA<input id="input-edit-zona-bar" class="modal-bar-input" type="text" value="${escapeHtml(barItem.zona || "")}" autocomplete="off" /></label>
+                    <label class="modal-bar-field">UBICACIÓN (ENLACE)<input id="input-edit-ubicacion-bar" class="modal-bar-input" type="text" value="${escapeHtml(barItem.ubicacion || "")}" autocomplete="off" /></label>
+                    <label class="modal-bar-field">NOTAS<textarea id="input-edit-notas-bar" class="modal-bar-textarea">${escapeHtml(barItem.notas || "")}</textarea></label>
+                    <label class="modal-bar-field">COORDENADAS (NO EDITABLES)<input id="input-edit-coords-bar" class="modal-bar-input" type="text" value="${escapeHtml(barItem.coordenadas || "-")}" readonly tabindex="-1" /></label>
                     <div id="modal-edit-bar-msg" class="modal-bar-msg error"></div>
                     <div class="modal-bar-actions">
                         <button id="btn-cancelar-edit-bar" type="button" class="modal-bar-btn cancelar">Cancelar</button>
@@ -1220,49 +1420,30 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
                 </div>
             `;
             document.body.appendChild(overlay);
-
             const inputNombre = overlay.querySelector('#input-edit-nombre-bar');
             const inputZona = overlay.querySelector('#input-edit-zona-bar');
             const inputUbicacion = overlay.querySelector('#input-edit-ubicacion-bar');
             const inputNotas = overlay.querySelector('#input-edit-notas-bar');
             const msgEl = overlay.querySelector('#modal-edit-bar-msg');
             const btnGuardar = overlay.querySelector('#btn-guardar-edit-bar');
-
             const validarNombre = () => {
                 const bloqueado = esNombreDesconocido(inputNombre.value);
                 inputNombre.classList.toggle('desconocido-rojo', bloqueado);
                 btnGuardar.disabled = bloqueado;
                 btnGuardar.classList.toggle('bloqueado', bloqueado);
-                if (bloqueado) {
-                    msgEl.textContent = "Indica un nombre válido (no puede ser DESCONOCIDO).";
-                } else {
-                    msgEl.textContent = "";
-                }
+                msgEl.textContent = bloqueado ? "Indica un nombre válido (no puede ser DESCONOCIDO)." : "";
             };
             inputNombre.addEventListener('input', validarNombre);
             validarNombre();
-
             overlay.querySelector('#btn-cancelar-edit-bar').onclick = () => overlay.remove();
             btnGuardar.onclick = async () => {
                 const nuevoNombre = (inputNombre.value || "").trim();
-                if (esNombreDesconocido(nuevoNombre)) {
-                    validarNombre();
-                    return;
-                }
-                const cambios = {
-                    nombre: nuevoNombre,
-                    zona: (inputZona.value || "").trim(),
-                    ubicacion: (inputUbicacion.value || "").trim(),
-                    notas: (inputNotas.value || "").trim()
-                };
-                btnGuardar.disabled = true;
-                btnGuardar.textContent = "Guardando...";
+                if (esNombreDesconocido(nuevoNombre)) { validarNombre(); return; }
+                const cambios = { nombre: nuevoNombre, zona: (inputZona.value || "").trim(), ubicacion: (inputUbicacion.value || "").trim(), notas: (inputNotas.value || "").trim() };
+                btnGuardar.disabled = true; btnGuardar.textContent = "Guardando...";
                 try {
                     await actualizarBarEnSupabase(barItem, cambios);
-                    barItem.nombre = cambios.nombre;
-                    barItem.zona = cambios.zona;
-                    barItem.ubicacion = cambios.ubicacion;
-                    barItem.notas = cambios.notas;
+                    Object.assign(barItem, cambios);
                     if (barItem.marker) {
                         barItem.marker.setPopupContent(construirPopupBarHtml(barItem));
                         setColorMarcadorBar(barItem, barSeleccionadoKey === barItem.keyBar);
@@ -1272,8 +1453,7 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
                     overlay.remove();
                 } catch (err) {
                     msgEl.textContent = err.message || "Error al actualizar el bar.";
-                    btnGuardar.disabled = false;
-                    btnGuardar.textContent = "Guardar";
+                    btnGuardar.disabled = false; btnGuardar.textContent = "Guardar";
                 }
             };
         }
@@ -1283,52 +1463,24 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
             const ctx = obtenerCoordsContextoActual();
             const urlMaps = abrirMaps ? abrirGoogleMapsCostaDelSol() : construirUrlGoogleMapsCostaDelSol();
             const valorInicial = enlaceInicial || enlaceCompartidoPendiente || "";
-
             const overlay = document.createElement('div');
             overlay.id = 'modal-nuevo-bar-overlay';
             overlay.className = 'modal-bar-overlay';
             overlay.innerHTML = `
                 <div class="modal-bar-card" role="dialog" aria-modal="true">
                     <div class="modal-bar-title">🍺 Añadir BAR NUEVO</div>
-                    <div class="modal-bar-field">
-                        ENLACE DE GOOGLE MAPS
-                        <div class="browser-bar">
-                            <span class="browser-bar-prefix">🌐</span>
-                            <input id="input-enlace-bar" type="text" inputmode="url" value="${escapeHtml(valorInicial)}" placeholder="Pega enlace corto de Google Maps..." autocomplete="off" spellcheck="false" />
-                            <button id="btn-abrir-largo-bar" type="button" class="browser-bar-btn secondary" title="Copiar URL actual">📋</button>
-                        </div>
-                    </div>
-                    <div class="visor-satelite-box">
-                        <div id="visor-satelite-bar" class="visor-satelite-map"></div>
-                        <div id="coords-resueltas-bar" class="coords-resueltas-bar">Coordenadas: pendiente</div>
-                    </div>
-                    <label class="modal-bar-field">
-                        COORDENADAS
-                        <input id="input-coords-bar" class="modal-bar-input" type="text" placeholder="Automáticas por enlace o búsqueda" autocomplete="off" />
-                    </label>
-                    <label class="modal-bar-field">
-                        NOMBRE DEL BAR
-                        <input id="input-nombre-bar" class="modal-bar-input" type="text" placeholder="Nombre del bar" autocomplete="off" />
-                    </label>
-                    <label class="modal-bar-field">
-                        ZONA
-                        <input id="input-zona-bar" class="modal-bar-input" type="text" placeholder="Zona" autocomplete="off" />
-                    </label>
-                    <label class="modal-bar-field">
-                        NOTAS
-                        <textarea id="input-notas-bar" class="modal-bar-textarea" placeholder="Notas opcionales"></textarea>
-                    </label>
+                    <div class="modal-bar-field">ENLACE DE GOOGLE MAPS<div class="browser-bar"><span class="browser-bar-prefix">🌐</span><input id="input-enlace-bar" type="text" inputmode="url" value="${escapeHtml(valorInicial)}" placeholder="Pega enlace corto de Google Maps..." autocomplete="off" spellcheck="false" /></div></div>
+                    <div class="visor-satelite-box"><div id="visor-satelite-bar" class="visor-satelite-map"></div><div id="coords-resueltas-bar" class="coords-resueltas-bar">Coordenadas: pendiente</div></div>
+                    <label class="modal-bar-field">COORDENADAS<input id="input-coords-bar" class="modal-bar-input" type="text" placeholder="Automáticas por enlace o búsqueda" autocomplete="off" /></label>
+                    <label class="modal-bar-field">NOMBRE DEL BAR<input id="input-nombre-bar" class="modal-bar-input" type="text" placeholder="Nombre del bar" autocomplete="off" /></label>
+                    <label class="modal-bar-field">ZONA<input id="input-zona-bar" class="modal-bar-input" type="text" placeholder="Zona" autocomplete="off" /></label>
+                    <label class="modal-bar-field">NOTAS<textarea id="input-notas-bar" class="modal-bar-textarea" placeholder="Notas opcionales"></textarea></label>
                     <div id="modal-bar-msg" class="modal-bar-msg">Pega el enlace y se resolverá automáticamente.</div>
-                    <div class="modal-bar-actions">
-                        <button id="btn-cancelar-bar" type="button" class="modal-bar-btn cancelar">Cancelar</button>
-                        <button id="btn-guardar-bar" type="button" class="modal-bar-btn guardar">Guardar Bar</button>
-                    </div>
+                    <div class="modal-bar-actions"><button id="btn-cancelar-bar" type="button" class="modal-bar-btn cancelar">Cancelar</button><button id="btn-guardar-bar" type="button" class="modal-bar-btn guardar">Guardar Bar</button></div>
                 </div>
             `;
             document.body.appendChild(overlay);
-
             const inputEnlace = overlay.querySelector('#input-enlace-bar');
-            const btnCopiarUrl = overlay.querySelector('#btn-abrir-largo-bar');
             const inputCoords = overlay.querySelector('#input-coords-bar');
             const inputNombre = overlay.querySelector('#input-nombre-bar');
             const inputZona = overlay.querySelector('#input-zona-bar');
@@ -1343,19 +1495,14 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
                 inputNombre.classList.toggle('desconocido-rojo', esDesc);
                 btnGuardar.disabled = esDesc;
                 btnGuardar.classList.toggle('bloqueado', esDesc);
-                if (esDesc) {
-                    msgEl.classList.add('error');
-                    msgEl.textContent = "El nombre es DESCONOCIDO: edítalo antes de poder guardar.";
-                }
+                if (esDesc) { msgEl.classList.add('error'); msgEl.textContent = "El nombre es DESCONOCIDO: edítalo antes de poder guardar."; }
             };
 
             const miniMap = L.map('visor-satelite-bar', { center: [ctx.lat, ctx.lng], zoom: 18, maxZoom: 22, attributionControl: false, zoomControl: false });
             L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 22, maxNativeZoom: 19 }).addTo(miniMap);
-            let miniMarker = L.circleMarker([ctx.lat, ctx.lng], { radius: 7, color: '#ffffff', weight: 2, fillColor: '#e67e22', fillOpacity: 1 }).addTo(miniMap);
+            const miniMarker = L.circleMarker([ctx.lat, ctx.lng], { radius: 7, color: '#ffffff', weight: 2, fillColor: '#e67e22', fillOpacity: 1 }).addTo(miniMap);
             miniMarker.bindTooltip('Nuevo bar', { permanent: true, direction: 'right', className: 'minimapa-bar-label' });
             setTimeout(() => miniMap.invalidateSize(), 80);
-
-            const actualizarEtiquetaMinimapa = () => miniMarker.setTooltipContent((inputNombre.value || "").trim() || "Nuevo bar");
 
             const actualizarVisor = (lat, lng) => {
                 if (!coordsValidas(lat, lng)) return;
@@ -1363,204 +1510,83 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
                 inputCoords.value = `${lat.toFixed(6)}, ${lng.toFixed(6)}`;
                 miniMap.setView([lat, lng], 19, { animate: false });
                 miniMarker.setLatLng([lat, lng]);
-                actualizarEtiquetaMinimapa();
+                miniMarker.setTooltipContent((inputNombre.value || "").trim() || "Nuevo bar");
             };
 
-            let ultimoResuelto = "";
-            let resolviendo = false;
-            let debounceTimer = null;
-
+            let ultimoResuelto = "", resolviendo = false, debounceTimer = null;
             const resolverYAutocompletar = async (forzar = false) => {
                 const matchUrl = (inputEnlace.value || "").trim().match(/https?:\/\/\S+/i);
                 const raw = matchUrl ? matchUrl[0].replace(/[),.;"']+$/, "") : "";
-                if (!raw || resolviendo) return;
-                if (!forzar && raw === ultimoResuelto) return;
-
-                resolviendo = true;
-                msgEl.classList.remove('error');
-                msgEl.textContent = "Resolviendo redirección...";
-
+                if (!raw || resolviendo || (!forzar && raw === ultimoResuelto)) return;
+                resolviendo = true; msgEl.classList.remove('error'); msgEl.textContent = "Resolviendo redirección...";
                 try {
                     const res = await resolverEnlaceMapsVercel(raw, { buscarFallbackTexto: true });
-                    if (!res?.ok) {
-                        ultimoResuelto = "";
-                        aplicarEstadoNombreDesconocido(true);
-                        msgEl.textContent = res?.error || "No se pudo resolver el enlace.";
-                        return;
-                    }
+                    if (!res?.ok) { ultimoResuelto = ""; aplicarEstadoNombreDesconocido(true); msgEl.textContent = res?.error || "No se pudo resolver el enlace."; return; }
                     ultimoResuelto = raw;
-
-                    const nombreResuelto = (res.nombre || "").trim();
-                    if (nombreResuelto && !pareceCoordenadaTexto(nombreResuelto)) {
-                        if (!inputNombre.value.trim() || esNombreDesconocido(inputNombre.value)) {
-                            inputNombre.value = nombreResuelto;
-                        }
-                    } else if (!inputNombre.value.trim() || pareceCoordenadaTexto(inputNombre.value)) {
-                        inputNombre.value = "DESCONOCIDO";
-                    }
-
-                    const zonaResuelta = (res.zona || "").trim();
-                    if (zonaResuelta && !pareceCoordenadaTexto(zonaResuelta) && !inputZona.value.trim()) {
-                        inputZona.value = zonaResuelta;
-                    }
-
+                    if (res.nombre && !pareceCoordenadaTexto(res.nombre) && (!inputNombre.value.trim() || esNombreDesconocido(inputNombre.value))) inputNombre.value = res.nombre.trim();
+                    else if (!inputNombre.value.trim() || pareceCoordenadaTexto(inputNombre.value)) inputNombre.value = "DESCONOCIDO";
+                    if (res.zona && !pareceCoordenadaTexto(res.zona) && !inputZona.value.trim()) inputZona.value = res.zona.trim();
                     if (coordsEnRegionMalaga(res.lat, res.lng)) {
                         actualizarVisor(res.lat, res.lng);
                         inputEnlace.value = construirEnlaceGoogleMapsConCoords(res.urlFinal, { lat: res.lat, lng: res.lng });
                         ultimoResuelto = inputEnlace.value.trim();
-
                         if (!inputZona.value.trim() || pareceCoordenadaTexto(inputZona.value)) {
                             const zonaReverse = await buscarZonaPorCoordsNominatim(res.lat, res.lng);
                             if (zonaReverse) inputZona.value = zonaReverse;
                         }
-
-                        if (esNombreDesconocido(inputNombre.value)) {
-                            aplicarEstadoNombreDesconocido(true);
-                        } else {
-                            msgEl.classList.remove('error');
-                            msgEl.textContent = "Coordenadas obtenidas y enlace actualizado.";
-                        }
+                        if (esNombreDesconocido(inputNombre.value)) aplicarEstadoNombreDesconocido(true);
+                        else { msgEl.classList.remove('error'); msgEl.textContent = "Coordenadas obtenidas y enlace actualizado."; }
                     } else {
-                        if (res.urlFinal && /^https?:\/\//i.test(res.urlFinal)) inputEnlace.value = res.urlFinal;
                         coordsBox.textContent = "Coordenadas: no encontradas";
                         aplicarEstadoNombreDesconocido(true);
-                        msgEl.textContent = "No se encontraron coordenadas ni por enlace ni por calle/zona.";
                     }
-                } finally {
-                    resolviendo = false;
-                }
+                } finally { resolviendo = false; }
             };
 
-            const programarResolucion = () => {
-                clearTimeout(debounceTimer);
-                debounceTimer = setTimeout(() => resolverYAutocompletar(false), 500);
-            };
-
-            btnCopiarUrl.addEventListener('click', async () => {
-                const destino = (inputEnlace.value || "").trim();
-                if (!destino) return;
-                try {
-                    await navigator.clipboard?.writeText(destino);
-                    msgEl.classList.remove('error');
-                    msgEl.textContent = "URL copiada.";
-                } catch (_) {}
-            });
-            inputEnlace.addEventListener('keydown', (e) => {
-                if (e.key === 'Enter') {
-                    e.preventDefault();
-                    clearTimeout(debounceTimer);
-                    resolverYAutocompletar(true);
-                }
-            });
-            inputEnlace.addEventListener('input', programarResolucion);
-            inputEnlace.addEventListener('paste', () => {
-                clearTimeout(debounceTimer);
-                setTimeout(() => resolverYAutocompletar(true), 120);
-            });
-
+            inputEnlace.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); clearTimeout(debounceTimer); resolverYAutocompletar(true); } });
+            inputEnlace.addEventListener('input', () => { clearTimeout(debounceTimer); debounceTimer = setTimeout(() => resolverYAutocompletar(false), 500); });
+            inputEnlace.addEventListener('paste', () => { clearTimeout(debounceTimer); setTimeout(() => resolverYAutocompletar(true), 120); });
             inputNombre.addEventListener('input', () => {
-                actualizarEtiquetaMinimapa();
                 const esDesc = esNombreDesconocido(inputNombre.value);
                 inputNombre.classList.toggle('desconocido-rojo', esDesc);
-                btnGuardar.disabled = esDesc;
-                btnGuardar.classList.toggle('bloqueado', esDesc);
-                if (!esDesc && msgEl.classList.contains('error')) {
-                    msgEl.classList.remove('error');
-                    msgEl.textContent = "Listo para guardar.";
-                }
+                btnGuardar.disabled = esDesc; btnGuardar.classList.toggle('bloqueado', esDesc);
+                if (!esDesc && msgEl.classList.contains('error')) { msgEl.classList.remove('error'); msgEl.textContent = "Listo para guardar."; }
             });
-            inputCoords.addEventListener('change', async () => {
-                const c = extraerLatLngDeTexto(inputCoords.value);
-                if (c && coordsValidas(c.lat, c.lng)) {
-                    actualizarVisor(c.lat, c.lng);
-                    inputEnlace.value = construirEnlaceGoogleMapsConCoords(inputEnlace.value, c);
-                    if (!inputZona.value.trim() || pareceCoordenadaTexto(inputZona.value)) {
-                        const zonaReverse = await buscarZonaPorCoordsNominatim(c.lat, c.lng);
-                        if (zonaReverse) inputZona.value = zonaReverse;
-                    }
-                    msgEl.classList.remove('error');
-                    msgEl.textContent = "Coordenadas aplicadas.";
-                }
-            });
+            if (valorInicial) { enlaceCompartidoPendiente = null; setTimeout(() => resolverYAutocompletar(true), 150); }
+            else setTimeout(() => inputEnlace.focus(), 80);
 
-            if (valorInicial) {
-                enlaceCompartidoPendiente = null;
-                setTimeout(() => resolverYAutocompletar(true), 150);
-            } else {
-                setTimeout(() => inputEnlace.focus(), 80);
-            }
-
-            const cerrar = () => {
-                clearTimeout(debounceTimer);
-                miniMap.remove();
-                overlay.remove();
-            };
+            const cerrar = () => { clearTimeout(debounceTimer); miniMap.remove(); overlay.remove(); };
             overlay.querySelector('#btn-cancelar-bar').onclick = cerrar;
-
             btnGuardar.onclick = async () => {
                 const enlaceBase = (inputEnlace.value || urlMaps || "").trim();
                 const nombreBar = (inputNombre.value || "").trim();
                 let zona = (inputZona.value || "").trim();
                 const notas = (inputNotas.value || "").trim();
                 let coords = extraerLatLngDeTexto(inputCoords.value) || extraerLatLngDeTexto(enlaceBase);
-
-                if (esNombreDesconocido(nombreBar)) {
-                    aplicarEstadoNombreDesconocido(true);
-                    return;
-                }
-
-                btnGuardar.disabled = true;
-                btnGuardar.textContent = "Guardando...";
-
-                if (!coords) {
-                    msgEl.classList.remove('error');
-                    msgEl.textContent = "Localizando coordenadas por calle y zona...";
-                    const infoUrl = extraerLugarYDireccionDesdeUrlMaps(enlaceBase);
-                    const consultas = construirConsultasCalleFrontend(nombreBar, infoUrl.direccion, zona || infoUrl.zona);
-                    const buscado = await buscarPorCalleYZonaEnNominatim(consultas, enlaceBase);
-                    if (buscado) {
-                        coords = { lat: buscado.lat, lng: buscado.lng };
-                        actualizarVisor(coords.lat, coords.lng);
-                    }
-                }
-
-                if (coords && (!zona || pareceCoordenadaTexto(zona))) {
-                    zona = await buscarZonaPorCoordsNominatim(coords.lat, coords.lng);
-                    if (zona) inputZona.value = zona;
-                }
-
+                if (esNombreDesconocido(nombreBar)) { aplicarEstadoNombreDesconocido(true); return; }
+                btnGuardar.disabled = true; btnGuardar.textContent = "Guardando...";
+                if (coords && (!zona || pareceCoordenadaTexto(zona))) zona = await buscarZonaPorCoordsNominatim(coords.lat, coords.lng);
                 const coordsTexto = coords ? `${coords.lat.toFixed(6)}, ${coords.lng.toFixed(6)}` : "";
                 const enlaceConCoords = construirEnlaceGoogleMapsConCoords(enlaceBase, coords);
-
                 try {
-                    const creado = await insertarBarEnSupabase({
-                        nombreBar, zona, notas, ubicacion: enlaceConCoords, coordenadas: coordsTexto
-                    });
+                    const creado = await insertarBarEnSupabase({ nombreBar, zona, notas, ubicacion: enlaceConCoords, coordenadas: coordsTexto });
                     const idBar = obtenerCampo(creado, "ID", "id");
                     const keyBar = `bar_${idBar || baresItems.length}_${Math.random().toString(36).substring(7)}`.replace(/[^a-zA-Z0-9_-]/g, "_");
-                    const barItem = {
-                        id: idBar, keyBar, nombre: nombreBar, ubicacion: enlaceConCoords, coordenadas: coordsTexto, zona, notas,
-                        lat: coords?.lat ?? null, lng: coords?.lng ?? null, marker: null
-                    };
+                    const barItem = { id: idBar, keyBar, nombre: nombreBar, ubicacion: enlaceConCoords, coordenadas: coordsTexto, zona, notas, lat: coords?.lat ?? null, lng: coords?.lng ?? null, marker: null };
                     if (coords) {
-                        const markerBar = L.marker([coords.lat, coords.lng], {
-                            icon: L.divIcon({ className: 'custom-pin', html: `<div class="pin-wrapper">${crearPinSvg("#e67e22", 20, 27)}<span class="map-label">${escapeHtml(nombreBar)}</span></div>`, iconSize: [20, 27], iconAnchor: [10, 27], popupAnchor: [0, -25] })
-                        }).bindPopup(construirPopupBarHtml(barItem));
+                        const markerBar = L.marker([coords.lat, coords.lng], { icon: L.divIcon({ className: 'custom-pin', html: `<div class="pin-wrapper">${crearPinSvg("#e67e22", 20, 27)}<span class="map-label">${escapeHtml(nombreBar)}</span></div>`, iconSize: [20, 27], iconAnchor: [10, 27], popupAnchor: [0, -25] }) }).bindPopup(construirPopupBarHtml(barItem));
                         markerBar.on('click', (e) => { L.DomEvent.stopPropagation(e); seleccionarBarEnMapa(barItem, false); });
                         markerBar.on('popupopen', (e) => vincularPulsacionLargaNotasBar(e.popup?.getElement?.(), barItem));
                         barItem.marker = markerBar;
                         if (!map.hasLayer(baresGroup)) map.addLayer(baresGroup);
                         baresGroup.addLayer(markerBar);
                     }
-                    baresItems.push(barItem);
-                    actualizarDesplegableBares();
+                    baresItems.push(barItem); actualizarDesplegableBares();
                     if (coords) seleccionarBarEnMapa(barItem, true);
                     cerrar();
                 } catch (err) {
-                    msgEl.classList.add('error');
-                    msgEl.textContent = "Error al guardar: " + (err.message || err);
-                    btnGuardar.disabled = false;
-                    btnGuardar.textContent = "Guardar Bar";
+                    msgEl.classList.add('error'); msgEl.textContent = "Error al guardar: " + (err.message || err);
+                    btnGuardar.disabled = false; btnGuardar.textContent = "Guardar Bar";
                 }
             };
         }
@@ -1568,11 +1594,7 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
         (function configurarBotonAddBar() {
             const btn = document.getElementById('btn-add-bar-bottom');
             if (!btn) return;
-            btn.addEventListener('click', (e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                abrirModalNuevoBar("", true);
-            });
+            btn.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); abrirModalNuevoBar("", true); });
         })();
 
         function limpiarSeleccionAnterior() {
@@ -1586,10 +1608,7 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
         function verTodo() {
             limpiarSeleccionAnterior(); obraSeleccionadaId = null; marcarObraSeleccionadaEnDropdown(null);
             document.getElementById('dropdown-title').innerText = '📍 Seleccionar Obra...';
-            if (boundsGlobal.isValid()) {
-                map.stop();
-                map.flyTo(boundsGlobal.getCenter(), map.getBoundsZoom(boundsGlobal, false, [50, 50]), { duration: 1.0, easeLinearity: 0.25 });
-            }
+            if (boundsGlobal.isValid()) { map.stop(); map.flyTo(boundsGlobal.getCenter(), map.getBoundsZoom(boundsGlobal, false, [50, 50]), { duration: 1.0, easeLinearity: 0.25 }); }
         }
 
         async function descargarArchivo(url, nombreArchivo) {
@@ -1597,8 +1616,7 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
                 const res = await fetch(url, { cache: "no-store" });
                 if (!res.ok) throw new Error();
                 const blobUrl = window.URL.createObjectURL(await res.blob());
-                const a = document.createElement('a');
-                a.href = blobUrl; a.download = nombreArchivo;
+                const a = document.createElement('a'); a.href = blobUrl; a.download = nombreArchivo;
                 document.body.appendChild(a); a.click(); document.body.removeChild(a);
                 window.URL.revokeObjectURL(blobUrl);
             } catch (_) { window.open(url, '_blank'); }
@@ -1625,8 +1643,7 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
 
         function parsearCoordenadasParcela(gmlDxfText) {
             if (!gmlDxfText) return [];
-            const puntos = [];
-            const regex = /(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)/g;
+            const puntos = [], regex = /(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)/g;
             let match;
             while ((match = regex.exec(gmlDxfText)) !== null) {
                 const x = parseFloat(match[1]), y = parseFloat(match[2]);
@@ -1646,10 +1663,7 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
             const puntoInferior = [bounds.getSouth(), bounds.getCenter().lng];
             if (etiquetasParcela[keyId]) etiquetasParcela[keyId].setLatLng(puntoInferior);
             else {
-                etiquetasParcela[keyId] = L.marker(puntoInferior, {
-                    interactive: false,
-                    icon: L.divIcon({ className: 'parcela-bottom-label', html: escapeHtml(nombreObra), iconSize: [0, 0], iconAnchor: [0, -6] })
-                });
+                etiquetasParcela[keyId] = L.marker(puntoInferior, { interactive: false, icon: L.divIcon({ className: 'parcela-bottom-label', html: escapeHtml(nombreObra), iconSize: [0, 0], iconAnchor: [0, -6] }) });
                 parcelasGroup.addLayer(etiquetasParcela[keyId]);
             }
             actualizarVisibilidadEtiquetas();
@@ -1667,10 +1681,7 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
                         const coordsText = pm.getElementsByTagName("coordinates")[0]?.textContent?.trim();
                         if (!coordsText) continue;
                         const [lng, lat] = coordsText.split(/[\s,]+/).map(parseFloat);
-                        if (!isNaN(lat) && !isNaN(lng)) {
-                            grupo.addLayer(L.circleMarker([lat, lng], { radius: 5, fillColor: "#3498db", color: "#ffffff", weight: 1.5, fillOpacity: 0.9 })
-                                .bindTooltip(nombreBase, { permanent: true, direction: 'right', className: 'base-map-label' }));
-                        }
+                        if (!isNaN(lat) && !isNaN(lng)) grupo.addLayer(L.circleMarker([lat, lng], { radius: 5, fillColor: "#3498db", color: "#ffffff", weight: 1.5, fillOpacity: 0.9 }).bindTooltip(nombreBase, { permanent: true, direction: 'right', className: 'base-map-label' }));
                     }
                     basesPorObra[nombreObra] = grupo; basesGroup.addLayer(grupo); estadoBasesVisibles[nombreObra] = true;
                 } catch (_) {}
@@ -1685,16 +1696,11 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
             if (obraSeleccionadaId !== keyId) {
                 if (obraSeleccionadaId) setColorMarcadorObra(obraSeleccionadaId, false);
                 limpiarSeleccionAnterior(); obraSeleccionadaId = keyId; setColorMarcadorObra(keyId, true);
-            } else if (vueloPendienteHandler) {
-                map.off('moveend', vueloPendienteHandler); vueloPendienteHandler = null; setColorMarcadorObra(keyId, true);
-            }
+            } else if (vueloPendienteHandler) { map.off('moveend', vueloPendienteHandler); vueloPendienteHandler = null; setColorMarcadorObra(keyId, true); }
             marcarObraSeleccionadaEnDropdown(keyId);
             document.getElementById('dropdown-title').innerText = `📍 ${nombreObra}`;
             map.stop();
-            if (map.getCenter().distanceTo([lat, lng]) < 20 && map.getZoom() >= 18) {
-                dibujarParcelaEnMapa(keyId, gmlDxfText, nombreObra, kmlUrl, true);
-                return;
-            }
+            if (map.getCenter().distanceTo([lat, lng]) < 20 && map.getZoom() >= 18) { dibujarParcelaEnMapa(keyId, gmlDxfText, nombreObra, kmlUrl, true); return; }
             dibujarParcelaEnMapa(keyId, gmlDxfText, nombreObra, kmlUrl, false);
             const alTerminar = () => { vueloPendienteHandler = null; if (obraSeleccionadaId === keyId) dibujarParcelaEnMapa(keyId, gmlDxfText, nombreObra, kmlUrl, true); };
             vueloPendienteHandler = alTerminar;
@@ -1704,9 +1710,7 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
 
         function aplicarEstiloParcelaSegunEstado(poligono, parcelaOk) {
             if (!poligono) return;
-            poligono.setStyle(parcelaOk
-                ? { color: '#00ff00', weight: 3.5, fillColor: '#00ff00', fillOpacity: 0.25 }
-                : { color: '#ff0000', weight: 3, fillColor: '#ff0000', fillOpacity: 0.25 });
+            poligono.setStyle(parcelaOk ? { color: '#00ff00', weight: 3.5, fillColor: '#00ff00', fillOpacity: 0.25 } : { color: '#ff0000', weight: 3, fillColor: '#ff0000', fillOpacity: 0.25 });
         }
 
         function configurarPulsacionLargaParcela(poligono, keyId, nombreObra, kmlUrl) {
@@ -1734,9 +1738,7 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
                 aplicarEstiloParcelaSegunEstado(poligono, Boolean(info.parcelaOk));
                 configurarPulsacionLargaParcela(poligono, keyId, nombreObra, kmlUrl);
                 capasParcelas[keyId] = poligono;
-            } else {
-                aplicarEstiloParcelaSegunEstado(poligono, Boolean(info.parcelaOk));
-            }
+            } else aplicarEstiloParcelaSegunEstado(poligono, Boolean(info.parcelaOk));
             if (!parcelasGroup.hasLayer(poligono)) parcelasGroup.addLayer(poligono);
             if (mostrarNombreDebajo) mostrarEtiquetaDebajoParcela(keyId, nombreObra, poligono);
         }
@@ -1778,9 +1780,7 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
                 const item = { circle: null, radio: z.radio, edgeLabel: null, estadoClick: 0 };
                 const circulo = L.circle([lat, lng], { radius: z.radio, color: z.color, fillColor: z.color, fillOpacity: 0.15, weight: 1.5 });
                 circulo.on('click', (e) => { L.DomEvent.stopPropagation(e); ciclarTransparenciaCirculo(item); });
-                const edgeMarker = L.marker(calcularPuntoBordeNorte(lat, lng, z.radio), {
-                    icon: L.divIcon({ className: 'gps-edge-label-wrapper', html: `<div class="gps-edge-label" style="border-color:${z.color};">${escapeHtml(z.label)}<span class="gps-edge-sub">Tocar: transparencia</span></div>`, iconSize: [0, 0], iconAnchor: [0, 0] })
-                });
+                const edgeMarker = L.marker(calcularPuntoBordeNorte(lat, lng, z.radio), { icon: L.divIcon({ className: 'gps-edge-label-wrapper', html: `<div class="gps-edge-label" style="border-color:${z.color};">${escapeHtml(z.label)}<span class="gps-edge-sub">Tocar: transparencia</span></div>`, iconSize: [0, 0], iconAnchor: [0, 0] }) });
                 edgeMarker.on('click', (e) => { L.DomEvent.stopPropagation(e); ciclarTransparenciaCirculo(item); });
                 item.circle = circulo; item.edgeLabel = edgeMarker; radioCirculos.push(item);
                 userLocationGroup.addLayer(circulo); userLocationGroup.addLayer(edgeMarker);
@@ -1842,11 +1842,8 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
             const info = datosUbicacionesMenu[keyId];
             const conCoords = baresItems.filter(b => coordsValidas(b.lat, b.lng));
             if (!info || !conCoords.length) { alert("No hay bares con coordenadas disponibles en BBDD_BARES."); return; }
-            let origen;
-            if (modoOrigen === 'usuario') {
-                if (!ultimaCoordsUsuario) { alert("Activa o espera tu ubicación GPS para calcular desde tu ubicacion actual."); return; }
-                origen = ultimaCoordsUsuario;
-            } else origen = { lat: info.lat, lng: info.lng };
+            const origen = modoOrigen === 'usuario' ? ultimaCoordsUsuario : { lat: info.lat, lng: info.lng };
+            if (!origen) { alert("Activa o espera tu ubicación GPS."); return; }
             const cercanos = conCoords.map(b => ({ ...b, d: map.distance([origen.lat, origen.lng], [b.lat, b.lng]) })).sort((a, b) => a.d - b.d).slice(0, 2);
             if (!map.hasLayer(baresGroup)) map.addLayer(baresGroup);
             lineasBaresCercanosGroup.clearLayers();
@@ -1860,14 +1857,7 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
             const info = datosUbicacionesMenu[keyId];
             const overlay = document.createElement('div');
             overlay.id = 'modal-donde-comer-overlay'; overlay.className = 'modal-bar-overlay';
-            overlay.innerHTML = `
-                <div class="modal-bar-card" role="dialog" aria-modal="true">
-                    <div class="modal-bar-title">🍽️ Dónde comer · ${escapeHtml(info?.nombre || "Obra")}</div>
-                    <button id="btn-comer-obra" type="button" class="pill-btn">🏗️ Desde la obra actual</button>
-                    <button id="btn-comer-ubicacion" type="button" class="pill-btn">🎯 Desde tu ubicacion actual</button>
-                    <button id="btn-comer-cancelar" type="button" class="modal-bar-btn cancelar">Cancelar</button>
-                </div>
-            `;
+            overlay.innerHTML = `<div class="modal-bar-card" role="dialog" aria-modal="true"><div class="modal-bar-title">🍽️ Dónde comer · ${escapeHtml(info?.nombre || "Obra")}</div><button id="btn-comer-obra" type="button" class="pill-btn">🏗️ Desde la obra actual</button><button id="btn-comer-ubicacion" type="button" class="pill-btn">🎯 Desde tu ubicacion actual</button><button id="btn-comer-cancelar" type="button" class="modal-bar-btn cancelar">Cancelar</button></div>`;
             document.body.appendChild(overlay);
             overlay.querySelector('#btn-comer-obra').onclick = () => { overlay.remove(); mostrarBaresCercanos(keyId, 'obra'); };
             overlay.querySelector('#btn-comer-ubicacion').onclick = () => { overlay.remove(); mostrarBaresCercanos(keyId, 'usuario'); };
@@ -1875,26 +1865,11 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
         }
 
         function construirPopupBarHtml(barItem) {
-            return `
-                <div class="popup-card">
-                    <div class="popup-title">🍺 ${escapeHtml(barItem.nombre || "Bar")}</div>
-                    ${/^https?:\/\//i.test(barItem.ubicacion || "") ? `<a href="${escapeHtml(barItem.ubicacion)}" target="_blank" rel="noopener noreferrer" class="pill-btn">📍 UBICACIÓN</a>` : ''}
-                    <button type="button" class="pill-btn btn-editar-bar">✏️ EDITAR BAR</button>
-                    <div class="popup-comentario">
-                        <p><strong>ZONA:</strong> ${escapeHtml(barItem.zona || "-")}</p>
-                        <p><strong>COORDENADAS:</strong> ${escapeHtml(barItem.coordenadas || "-")}</p>
-                        <p class="bar-notas-linea" data-bar-key="${escapeHtml(barItem.keyBar || "")}"><strong>NOTAS:</strong> <span class="bar-notas-texto">${escapeHtml(barItem.notas || "-")}</span></p>
-                    </div>
-                </div>
-            `;
+            return `<div class="popup-card"><div class="popup-title">🍺 ${escapeHtml(barItem.nombre || "Bar")}</div>${/^https?:\/\//i.test(barItem.ubicacion || "") ? `<a href="${escapeHtml(barItem.ubicacion)}" target="_blank" rel="noopener noreferrer" class="pill-btn">📍 UBICACIÓN</a>` : ''}<button type="button" class="pill-btn btn-editar-bar">✏️ EDITAR BAR</button><div class="popup-comentario"><p><strong>ZONA:</strong> ${escapeHtml(barItem.zona || "-")}</p><p><strong>COORDENADAS:</strong> ${escapeHtml(barItem.coordenadas || "-")}</p><p class="bar-notas-linea" data-bar-key="${escapeHtml(barItem.keyBar || "")}"><strong>NOTAS:</strong> <span class="bar-notas-texto">${escapeHtml(barItem.notas || "-")}</span></p></div></div>`;
         }
 
         function vincularPulsacionLargaNotasBar(popupNode, barItem) {
-            popupNode?.querySelector?.('.btn-editar-bar')?.addEventListener('click', (e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                abrirModalEditarBar(barItem);
-            });
+            popupNode?.querySelector?.('.btn-editar-bar')?.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); abrirModalEditarBar(barItem); });
             const linea = popupNode?.querySelector?.('.bar-notas-linea');
             if (!linea) return;
             let timer = null;
@@ -1920,9 +1895,7 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
                 const keyBar = `bar_${idBar || baresItems.length}_${Math.random().toString(36).substring(7)}`.replace(/[^a-zA-Z0-9_-]/g, "_");
                 const barItem = { id: idBar, keyBar, nombre: nombreBar, ubicacion: enlaceConCoords, coordenadas: coordsTexto, zona: zonaBar, notas: notasBar, lat: coords?.lat ?? null, lng: coords?.lng ?? null, marker: null };
                 if (coords) {
-                    const markerBar = L.marker([coords.lat, coords.lng], {
-                        icon: L.divIcon({ className: 'custom-pin', html: `<div class="pin-wrapper">${crearPinSvg("#e67e22", 20, 27)}<span class="map-label">${escapeHtml(nombreBar)}</span></div>`, iconSize: [20, 27], iconAnchor: [10, 27], popupAnchor: [0, -25] })
-                    }).bindPopup(construirPopupBarHtml(barItem));
+                    const markerBar = L.marker([coords.lat, coords.lng], { icon: L.divIcon({ className: 'custom-pin', html: `<div class="pin-wrapper">${crearPinSvg("#e67e22", 20, 27)}<span class="map-label">${escapeHtml(nombreBar)}</span></div>`, iconSize: [20, 27], iconAnchor: [10, 27], popupAnchor: [0, -25] }) }).bindPopup(construirPopupBarHtml(barItem));
                     markerBar.on('click', (e) => { L.DomEvent.stopPropagation(e); seleccionarBarEnMapa(barItem, false); });
                     markerBar.on('popupopen', (e) => vincularPulsacionLargaNotasBar(e.popup?.getElement?.(), barItem));
                     markerBar.on('popupclose', () => { if (barSeleccionadoKey === keyBar) deseleccionarBarActual(); });
@@ -1988,7 +1961,27 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
                         const n = e.popup?.getElement?.();
                         if (!n) return;
                         n.querySelector('.btn-descargar-kmz')?.addEventListener('click', () => descargarArchivo(kmzUrl, `${nombreObra}_KMZ.kmz`));
-                        n.querySelector('.btn-descargar-parcela')?.addEventListener('click', () => descargarParcelaCompleta(dxfUrl, gmlUrl, nombreObra));
+                        const btnParcela = n.querySelector('.btn-descargar-parcela');
+                        if (btnParcela) {
+                            let holdTimer = null, holdTriggered = false;
+                            const startHold = () => {
+                                clearTimeout(holdTimer);
+                                holdTriggered = false;
+                                holdTimer = setTimeout(() => {
+                                    holdTriggered = true;
+                                    iniciarModoSeleccionParcela(keyId);
+                                }, DURACION_PULSACION_EDIT_PARCELA_MS);
+                            };
+                            const cancelHold = () => { clearTimeout(holdTimer); holdTimer = null; };
+                            btnParcela.addEventListener('mousedown', startHold);
+                            btnParcela.addEventListener('touchstart', startHold, { passive: true });
+                            ['mouseup', 'mouseleave', 'touchend', 'touchcancel'].forEach(ev => btnParcela.addEventListener(ev, cancelHold, { passive: true }));
+                            btnParcela.addEventListener('click', (ev) => {
+                                ev.preventDefault();
+                                if (holdTriggered) { holdTriggered = false; return; }
+                                descargarParcelaCompleta(dxfUrl, gmlUrl, nombreObra);
+                            });
+                        }
                         n.querySelector('.btn-donde-comer')?.addEventListener('click', () => abrirPopupOrigenDondeComer(keyId));
                     });
                     marker.on('popupclose', () => {
