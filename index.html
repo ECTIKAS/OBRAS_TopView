@@ -216,9 +216,9 @@
         }
         .modal-bar-card {
             width: 100%;
-            max-width: 350px;
-            max-height: 88vh;
-            max-height: 88dvh;
+            max-width: 370px;
+            max-height: 92vh;
+            max-height: 92dvh;
             overflow-y: auto;
             background: #1b1e2b;
             color: #ffffff;
@@ -256,11 +256,7 @@
             border-radius: 999px;
             padding: 3px 6px 3px 10px;
         }
-        .browser-bar-prefix {
-            font-size: 11px;
-            opacity: 0.85;
-            user-select: none;
-        }
+        .browser-bar-prefix { font-size: 11px; opacity: 0.85; user-select: none; }
         .browser-bar input {
             flex: 1;
             min-width: 0;
@@ -282,10 +278,7 @@
             cursor: pointer;
             white-space: nowrap;
         }
-        .browser-bar-btn.secondary {
-            background: #111827;
-            padding: 4px 8px;
-        }
+        .browser-bar-btn.secondary { background: #111827; padding: 4px 8px; }
 
         .visor-satelite-box {
             display: flex;
@@ -317,6 +310,50 @@
             padding: 3px 6px;
             word-break: break-all;
         }
+
+        .log-resolver-box {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            background: #0b0e17;
+            border: 1px solid rgba(147, 197, 253, 0.35);
+            border-radius: 8px;
+            padding: 6px;
+        }
+        .log-resolver-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+            font-size: 10px;
+            font-weight: bold;
+            color: #93c5fd;
+        }
+        .log-resolver-actions { display: flex; gap: 4px; }
+        .log-mini-btn {
+            background: #172033;
+            color: #e2e8f0;
+            border: 1px solid rgba(255, 255, 255, 0.25);
+            border-radius: 5px;
+            padding: 2px 6px;
+            font-size: 10px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+        .log-resolver-output {
+            margin: 0;
+            max-height: 150px;
+            overflow: auto;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            font-size: 10px;
+            line-height: 1.35;
+            color: #cbd5e1;
+            white-space: pre-wrap;
+            word-break: break-word;
+            user-select: text;
+            -webkit-user-select: text;
+        }
+
         .modal-bar-actions {
             display: flex;
             gap: 8px;
@@ -501,6 +538,24 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
         const RESOLVER_MAPS_URL = _APP_ENV.RESOLVER_MAPS_URL || "";
         const EXPAND_MAPS_URL = _APP_ENV.EXPAND_MAPS_URL || "https://topview-maps-api-zeta.vercel.app/api/expand";
 
+        let logResolverListener = null;
+        let logResolverBuffer = [];
+
+        function registrarLogResolucion(plataforma, archivoORuta, accion, detalle = "") {
+            const ahora = new Date();
+            const hhmmss = ahora.toTimeString().slice(0, 8);
+            const linea = `[${hhmmss}] [${plataforma} | ${archivoORuta}] ${accion}${detalle ? ` -> ${detalle}` : ""}`;
+            logResolverBuffer.push(linea);
+            if (logResolverBuffer.length > 200) logResolverBuffer.shift();
+            console.log(linea);
+            if (typeof logResolverListener === "function") logResolverListener(linea);
+        }
+
+        function limpiarLogResolucion() {
+            logResolverBuffer = [];
+            if (typeof logResolverListener === "function") logResolverListener(null, true);
+        }
+
         async function limpiarCacheAlIniciar() {
             try {
                 if ('caches' in window) {
@@ -509,9 +564,7 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
                 }
                 if ('serviceWorker' in navigator) {
                     const registros = await navigator.serviceWorker.getRegistrations();
-                    for (const reg of registros) {
-                        await reg.update().catch(() => {});
-                    }
+                    for (const reg of registros) await reg.update().catch(() => {});
                 }
             } catch (e) { console.warn("Error limpiando caché al iniciar:", e); }
         }
@@ -786,17 +839,17 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
                 try { return decodeURIComponent(texto); } catch (_) { return texto; }
             })();
             const patrones = [
-                /!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/,
-                /@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/,
-                /[?&](?:q|query|ll|center|destination|origin|viewpoint)=(-?\d+(?:\.\d+)?)[,%2C\s]+(-?\d+(?:\.\d+)?)/i,
-                /\/maps\/search\/(-?\d+(?:\.\d+)?)[,%2C\s]+(-?\d+(?:\.\d+)?)/i
+                { nombre: "!3d!4d", re: /!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/ },
+                { nombre: "@lat,lng", re: /@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/ },
+                { nombre: "query/q/ll", re: /[?&](?:q|query|ll|center|destination|origin|viewpoint)=(-?\d+(?:\.\d+)?)[,%2C\s]+(-?\d+(?:\.\d+)?)/i },
+                { nombre: "maps/search", re: /\/maps\/search\/(-?\d+(?:\.\d+)?)[,%2C\s]+(-?\d+(?:\.\d+)?)/i }
             ];
-            for (const re of patrones) {
-                const m = decodificado.match(re) || texto.match(re);
+            for (const p of patrones) {
+                const m = decodificado.match(p.re) || texto.match(p.re);
                 if (m) {
                     const lat = parseFloat(m[1]);
                     const lng = parseFloat(m[2]);
-                    if (coordsValidas(lat, lng)) return { lat, lng };
+                    if (coordsValidas(lat, lng)) return { lat, lng, patron: p.nombre };
                 }
             }
 
@@ -805,7 +858,7 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
                 if (mDir) {
                     const lat = parseFloat(mDir[1]);
                     const lng = parseFloat(mDir[2]);
-                    if (coordsValidas(lat, lng)) return { lat, lng };
+                    if (coordsValidas(lat, lng)) return { lat, lng, patron: "texto_directo" };
                 }
             }
             return null;
@@ -813,12 +866,8 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
 
         function construirEnlaceGoogleMapsConCoords(urlOriginal, coords) {
             const limpio = (urlOriginal || "").trim();
-            if (!coords || !coordsValidas(coords.lat, coords.lng)) {
-                return limpio;
-            }
-            if (limpio && extraerLatLngDeTexto(limpio)) {
-                return limpio;
-            }
+            if (!coords || !coordsValidas(coords.lat, coords.lng)) return limpio;
+            if (limpio && extraerLatLngDeTexto(limpio)) return limpio;
             return `https://www.google.com/maps/search/?api=1&query=${coords.lat.toFixed(6)},${coords.lng.toFixed(6)}`;
         }
 
@@ -845,7 +894,30 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
             return { nombre: "", direccion: "", zona: "" };
         }
 
-        function normalizarRespuestaResolver(data, fallbackUrl) {
+        function construirConsultasCalleFrontend(nombre, direccion, zona) {
+            const dirLimpia = (direccion || "").replace(/\bC\.\s*/gi, "Calle ").trim();
+            const partesDir = dirLimpia.split(",").map(p => p.trim()).filter(Boolean);
+            const calleNum = partesDir[0] || "";
+            const cp = partesDir.find(p => /\b29\d{3}\b/.test(p)) || "";
+            const zonaFinal = (zona || partesDir.find(p => /campanillas|málaga|malaga/i.test(p)) || "").trim();
+
+            const lista = [
+                [calleNum, cp, "Málaga, España"].filter(Boolean).join(", "),
+                [calleNum, zonaFinal, "Málaga, España"].filter(Boolean).join(", "),
+                [zonaFinal, "Málaga, España"].filter(Boolean).join(", "),
+                [nombre, zonaFinal, "Málaga, España"].filter(Boolean).join(", ")
+            ].filter(Boolean);
+
+            const out = [];
+            const vistas = new Set();
+            for (const q of lista) {
+                const k = q.toLowerCase();
+                if (!vistas.has(k)) { vistas.add(k); out.push(q); }
+            }
+            return out;
+        }
+
+        function normalizarRespuestaResolver(data, fallbackUrl, fuenteLog = "API") {
             if (!data || typeof data !== 'object') return null;
             const urlFinal = String(data?.url_final || data?.finalUrl || data?.final_url || data?.resolved_url || data?.url || "").trim();
             const infoLugar = extraerLugarYDireccionDesdeUrlMaps(urlFinal || fallbackUrl);
@@ -853,6 +925,13 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
             const latApi = data?.lat ?? data?.latitude;
             const lngApi = data?.lng ?? data?.lon ?? data?.longitude;
             const coordsApiValidas = coordsEnRegionMalaga(latApi, lngApi);
+            if (latApi !== undefined || lngApi !== undefined) {
+                if (!coordsValidas(latApi, lngApi)) {
+                    registrarLogResolucion("Filtro", "coordsEnRegionMalaga", "DESCARTADO", `${fuenteLog} devolvió ${latApi},${lngApi} (0,0 o inválido)`);
+                } else if (!coordsApiValidas) {
+                    registrarLogResolucion("Filtro", "coordsEnRegionMalaga", "DESCARTADO", `${fuenteLog} devolvió ${latApi},${lngApi} fuera de Málaga/Andalucía`);
+                }
+            }
 
             const coordsFromUrl = extraerLatLngDeTexto(urlFinal) || extraerLatLngDeTexto(fallbackUrl);
             const coords = coordsFromUrl || (coordsApiValidas ? { lat: Number(latApi), lng: Number(lngApi) } : null);
@@ -881,74 +960,67 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
             }
         }
 
-        async function buscarEnGoogleMapsPorTexto(consulta, urlBase = "") {
-            const q = (consulta || "").trim();
-            if (!q) return null;
-
-            // 1) Intentar en el backend de Vercel si expone búsqueda por texto
-            if (RESOLVER_MAPS_URL) {
+        async function buscarPorCalleYZonaEnNominatim(consultas, urlBase = "") {
+            for (const q of consultas) {
+                const nomUrl = `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=es&viewbox=-5.6,37.1,-3.8,36.2&bounded=0&q=${encodeURIComponent(q)}`;
+                registrarLogResolucion("OSM/Nominatim", "nominatim.openstreetmap.org/search", "GET geocoding calle/zona", `q="${q}"`);
                 try {
-                    const sep = RESOLVER_MAPS_URL.includes('?') ? '&' : '?';
-                    const res = await fetchConTimeout(
-                        `${RESOLVER_MAPS_URL}${sep}q=${encodeURIComponent(q)}&query=${encodeURIComponent(q)}`,
-                        { method: "GET", cache: "no-store" },
-                        6500
-                    );
-                    if (res.ok) {
-                        const data = await res.json().catch(() => null);
-                        const norm = normalizarRespuestaResolver(data, urlBase);
-                        if (norm && coordsEnRegionMalaga(norm.lat, norm.lng)) {
-                            return { lat: norm.lat, lng: norm.lng, urlFinal: norm.urlFinal };
-                        }
+                    const res = await fetchConTimeout(nomUrl, {
+                        method: "GET",
+                        headers: { "Accept": "application/json" }
+                    }, 6500);
+                    const arr = await res.json().catch(() => null);
+                    registrarLogResolucion("OSM/Nominatim", "nominatim.openstreetmap.org/search", `HTTP ${res.status}`, `resultados=${Array.isArray(arr) ? arr.length : 0}`);
+                    const item = Array.isArray(arr) ? arr[0] : null;
+                    if (!item) continue;
+                    const lat = parseFloat(item.lat);
+                    const lng = parseFloat(item.lon);
+                    if (!coordsEnRegionMalaga(lat, lng)) {
+                        registrarLogResolucion("Filtro", "coordsEnRegionMalaga", "DESCARTADO", `Nominatim ${lat},${lng} fuera de región`);
+                        continue;
                     }
-                } catch (_) {}
+                    registrarLogResolucion("OSM/Nominatim", "nominatim.openstreetmap.org/search", "ACEPTADO", `${lat.toFixed(6)}, ${lng.toFixed(6)}`);
+                    return {
+                        lat,
+                        lng,
+                        urlFinal: urlBase || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`
+                    };
+                } catch (err) {
+                    registrarLogResolucion("OSM/Nominatim", "nominatim.openstreetmap.org/search", "ERROR", err?.message || "timeout");
+                }
             }
-
-            // 2) Respaldo automático de geocodificación en Málaga / España
-            try {
-                const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=es&viewbox=-5.6,37.1,-3.8,36.2&bounded=0&q=${encodeURIComponent(q)}`;
-                const res = await fetchConTimeout(url, {
-                    method: "GET",
-                    headers: { "Accept": "application/json" }
-                }, 6500);
-                if (!res.ok) return null;
-                const arr = await res.json().catch(() => null);
-                const item = Array.isArray(arr) ? arr[0] : null;
-                if (!item) return null;
-                const lat = parseFloat(item.lat);
-                const lng = parseFloat(item.lon);
-                if (!coordsEnRegionMalaga(lat, lng)) return null;
-                const searchUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`;
-                return { lat, lng, urlFinal: searchUrl };
-            } catch (_) {
-                return null;
-            }
+            return null;
         }
 
         async function consultarExpandJs(url) {
             if (!EXPAND_MAPS_URL) return null;
             const sep = EXPAND_MAPS_URL.includes('?') ? '&' : '?';
-            const res = await fetchConTimeout(`${EXPAND_MAPS_URL}${sep}url=${encodeURIComponent(url)}`, {
-                method: "GET",
-                cache: "no-store"
-            }, 7500);
+            const fullUrl = `${EXPAND_MAPS_URL}${sep}url=${encodeURIComponent(url)}`;
+            registrarLogResolucion("Vercel", "expand.js (/api/expand)", "GET expandir enlace", fullUrl);
+            const res = await fetchConTimeout(fullUrl, { method: "GET", cache: "no-store" }, 7500);
             const data = await res.json().catch(() => null);
-            if (!res.ok) {
-                return { ok: false, error: (data && (data.error || data.detail)) || `HTTP ${res.status}` };
-            }
-            const normalizado = normalizarRespuestaResolver(data, url);
+            registrarLogResolucion("Vercel", "expand.js (/api/expand)", `HTTP ${res.status}`, JSON.stringify(data || {}).slice(0, 220));
+            if (!res.ok) return { ok: false, error: (data && (data.error || data.detail)) || `HTTP ${res.status}` };
+            const normalizado = normalizarRespuestaResolver(data, url, "expand.js");
             return normalizado || { ok: false, error: (data && (data.error || data.detail)) || "No se recibieron coordenadas ni URL final." };
         }
 
-        async function resolverEnlaceMapsVercel(rawUrl) {
+        async function resolverEnlaceMapsVercel(rawUrl, opts = {}) {
+            const buscarFallbackTexto = opts.buscarFallbackTexto !== false;
             const url = (rawUrl || "").trim();
             if (!url) return { ok: false, error: "Enlace vacío." };
 
+            registrarLogResolucion("Frontend", "index.html", "INICIO resolución", url);
             const localCoords = extraerLatLngDeTexto(url);
+            if (localCoords) {
+                registrarLogResolucion("Frontend", "extraerLatLngDeTexto", "Coords en URL", `${localCoords.lat},${localCoords.lng} (${localCoords.patron})`);
+            }
+
             let ultimoError = null;
             let mejorResultado = null;
 
             if (RESOLVER_MAPS_URL) {
+                registrarLogResolucion("Vercel", "resolver_maps.py (/api/resolver_maps)", "POST enlace", RESOLVER_MAPS_URL);
                 try {
                     let res = await fetchConTimeout(RESOLVER_MAPS_URL, {
                         method: "POST",
@@ -958,15 +1030,16 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
                     }, 7500);
                     if (res.status === 405 || res.status === 404) {
                         const sep = RESOLVER_MAPS_URL.includes('?') ? '&' : '?';
-                        res = await fetchConTimeout(`${RESOLVER_MAPS_URL}${sep}url=${encodeURIComponent(url)}`, {
-                            method: "GET",
-                            cache: "no-store"
-                        }, 7500);
+                        const getUrl = `${RESOLVER_MAPS_URL}${sep}url=${encodeURIComponent(url)}`;
+                        registrarLogResolucion("Vercel", "resolver_maps.py", `Fallback GET (${res.status})`, getUrl);
+                        res = await fetchConTimeout(getUrl, { method: "GET", cache: "no-store" }, 7500);
                     }
                     const data = await res.json().catch(() => null);
+                    registrarLogResolucion("Vercel", "resolver_maps.py", `HTTP ${res.status}`, JSON.stringify(data || {}).slice(0, 220));
                     if (res.ok) {
-                        const normalizado = normalizarRespuestaResolver(data, url);
+                        const normalizado = normalizarRespuestaResolver(data, url, "resolver_maps.py");
                         if (normalizado && coordsEnRegionMalaga(normalizado.lat, normalizado.lng)) {
+                            registrarLogResolucion("Frontend", "resolverEnlaceMapsVercel", "RESUELTO por resolver_maps.py", `${normalizado.lat},${normalizado.lng}`);
                             return normalizado;
                         }
                         if (normalizado) mejorResultado = normalizado;
@@ -974,6 +1047,7 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
                     ultimoError = (data && (data.error || data.detail)) || `HTTP ${res.status}`;
                 } catch (err) {
                     ultimoError = err?.name === "AbortError" ? "Tiempo de espera agotado en resolver_maps." : (err?.message || "Error de red.");
+                    registrarLogResolucion("Vercel", "resolver_maps.py", "ERROR", ultimoError);
                 }
             }
 
@@ -982,24 +1056,20 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
                 error: err?.name === "AbortError" ? "Tiempo de espera agotado en expand." : (err?.message || "Error en /api/expand.")
             }));
             if (expandRes?.ok && coordsEnRegionMalaga(expandRes.lat, expandRes.lng)) {
+                registrarLogResolucion("Frontend", "resolverEnlaceMapsVercel", "RESUELTO por expand.js", `${expandRes.lat},${expandRes.lng}`);
                 return expandRes;
             }
             if (expandRes?.ok) {
                 mejorResultado = expandRes;
+                registrarLogResolucion("Frontend", "extraerLugarYDireccionDesdeUrlMaps", "Datos extraídos", `nombre="${mejorResultado.nombre}" | zona="${mejorResultado.zona}"`);
             }
 
             if (mejorResultado) {
-                if (!coordsEnRegionMalaga(mejorResultado.lat, mejorResultado.lng)) {
-                    const consultas = [
-                        [mejorResultado.nombre, mejorResultado.direccion].filter(Boolean).join(", "),
-                        [mejorResultado.nombre, mejorResultado.zona].filter(Boolean).join(", "),
-                        mejorResultado.nombre
-                    ].filter(Boolean);
-                    for (const q of consultas) {
-                        const buscado = await buscarEnGoogleMapsPorTexto(q, mejorResultado.urlFinal);
-                        if (buscado) {
-                            return { ...mejorResultado, lat: buscado.lat, lng: buscado.lng, urlFinal: buscado.urlFinal || mejorResultado.urlFinal };
-                        }
+                if (buscarFallbackTexto && !coordsEnRegionMalaga(mejorResultado.lat, mejorResultado.lng)) {
+                    const consultas = construirConsultasCalleFrontend(mejorResultado.nombre, mejorResultado.direccion, mejorResultado.zona);
+                    const buscado = await buscarPorCalleYZonaEnNominatim(consultas, mejorResultado.urlFinal);
+                    if (buscado) {
+                        return { ...mejorResultado, lat: buscado.lat, lng: buscado.lng, urlFinal: buscado.urlFinal || mejorResultado.urlFinal };
                     }
                 }
                 return mejorResultado;
@@ -1043,78 +1113,54 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
         }
 
         async function calcularSiguienteIdBares(headersSupa) {
-            let maxNum = 0;
-            let prefijo = "B";
-            let anchoMinimo = 3;
-            let tienePrefijoLetra = false;
-
+            let maxNum = 0, prefijo = "B", anchoMinimo = 3, tienePrefijoLetra = false;
             try {
-                const res = await fetch(`${SUPABASE_URL}/rest/v1/${encodeURIComponent("BBDD_BARES")}?select=ID`, {
-                    cache: "no-store",
-                    headers: headersSupa
-                });
+                const res = await fetch(`${SUPABASE_URL}/rest/v1/${encodeURIComponent("BBDD_BARES")}?select=ID`, { cache: "no-store", headers: headersSupa });
                 if (res.ok) {
                     const filas = await res.json();
                     for (const fila of filas) {
                         const rawId = String(obtenerCampo(fila, "ID", "id")).trim();
                         if (!rawId) continue;
-
                         const matchPref = rawId.match(/^([A-Za-z_-]+?)(\d+)$/);
                         if (matchPref) {
-                            tienePrefijoLetra = true;
-                            prefijo = matchPref[1];
+                            tienePrefijoLetra = true; prefijo = matchPref[1];
                             anchoMinimo = Math.max(anchoMinimo, matchPref[2].length);
                             const n = parseInt(matchPref[2], 10);
                             if (Number.isFinite(n) && n > maxNum) maxNum = n;
                             continue;
                         }
-
                         const nSolo = parseInt(rawId.replace(/[^0-9]/g, ""), 10);
                         if (Number.isFinite(nSolo) && nSolo > maxNum) maxNum = nSolo;
                     }
                 }
             } catch (_) {}
-
             const siguiente = maxNum + 1;
-            if (tienePrefijoLetra) {
-                return `${prefijo}${String(siguiente).padStart(anchoMinimo, "0")}`;
-            }
-            return siguiente;
+            return tienePrefijoLetra ? `${prefijo}${String(siguiente).padStart(anchoMinimo, "0")}` : siguiente;
         }
 
         async function insertarBarEnSupabase(filaBar) {
             const headersSupa = {
-                "apikey": SUPABASE_KEY,
-                "Authorization": `Bearer ${SUPABASE_KEY}`,
-                "Content-Type": "application/json",
-                "Prefer": "return=representation"
+                "apikey": SUPABASE_KEY, "Authorization": `Bearer ${SUPABASE_KEY}`,
+                "Content-Type": "application/json", "Prefer": "return=representation"
             };
-
             for (let intento = 0; intento < 2; intento++) {
                 const nuevoId = await calcularSiguienteIdBares(headersSupa);
+                registrarLogResolucion("Supabase", "BBDD_BARES", `POST intento ${intento + 1}`, `ID=${nuevoId} | nombre="${filaBar.nombreBar}"`);
                 const payload = {
-                    "ID": nuevoId,
-                    "NOMBRE DE BAR": filaBar.nombreBar,
-                    "ZONA": filaBar.zona,
-                    "NOTAS": filaBar.notas,
-                    "UBICACIÓN": filaBar.ubicacion,
-                    "COORDENADAS": filaBar.coordenadas
+                    "ID": nuevoId, "NOMBRE DE BAR": filaBar.nombreBar, "ZONA": filaBar.zona,
+                    "NOTAS": filaBar.notas, "UBICACIÓN": filaBar.ubicacion, "COORDENADAS": filaBar.coordenadas
                 };
-
                 const res = await fetch(`${SUPABASE_URL}/rest/v1/${encodeURIComponent("BBDD_BARES")}`, {
-                    method: "POST",
-                    headers: headersSupa,
-                    body: JSON.stringify(payload)
+                    method: "POST", headers: headersSupa, body: JSON.stringify(payload)
                 });
-
                 if (res.ok) {
                     const data = await res.json();
+                    registrarLogResolucion("Supabase", "BBDD_BARES", "GUARDADO OK", `ID=${nuevoId}`);
                     return Array.isArray(data) && data[0] ? data[0] : payload;
                 }
-
                 const errText = await res.text().catch(() => "");
-                const esDuplicado = res.status === 409 || errText.includes("23505") || errText.includes("duplicate key");
-                if (esDuplicado && intento === 0) {
+                if ((res.status === 409 || errText.includes("23505") || errText.includes("duplicate key")) && intento === 0) {
+                    registrarLogResolucion("Supabase", "BBDD_BARES", "23505 duplicado", "recalculando ID...");
                     continue;
                 }
                 throw new Error(`HTTP ${res.status}${errText ? `: ${errText}` : ""}`);
@@ -1162,6 +1208,16 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
                         NOTAS
                         <textarea id="input-notas-bar" class="modal-bar-textarea" placeholder="Notas opcionales"></textarea>
                     </label>
+                    <div class="log-resolver-box">
+                        <div class="log-resolver-header">
+                            <span>📜 LOG DE RESOLUCIÓN (PLATAFORMAS / ARCHIVOS)</span>
+                            <div class="log-resolver-actions">
+                                <button id="btn-copiar-log-bar" type="button" class="log-mini-btn">Copiar</button>
+                                <button id="btn-limpiar-log-bar" type="button" class="log-mini-btn">Limpiar</button>
+                            </div>
+                        </div>
+                        <pre id="log-resolver-output" class="log-resolver-output">Listo para registrar pasos...</pre>
+                    </div>
                     <div id="modal-bar-msg" class="modal-bar-msg">Pulsa Ir o Enter para resolver el enlace.</div>
                     <div class="modal-bar-actions">
                         <button id="btn-cancelar-bar" type="button" class="modal-bar-btn cancelar">Cancelar</button>
@@ -1179,22 +1235,36 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
             const inputZona = overlay.querySelector('#input-zona-bar');
             const inputNotas = overlay.querySelector('#input-notas-bar');
             const coordsBox = overlay.querySelector('#coords-resueltas-bar');
+            const logOutput = overlay.querySelector('#log-resolver-output');
             const msgEl = overlay.querySelector('#modal-bar-msg');
 
-            const miniMap = L.map('visor-satelite-bar', {
-                center: [ctx.lat, ctx.lng], zoom: 18, maxZoom: 22, attributionControl: false, zoomControl: false
-            });
-            L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
-                maxZoom: 22, maxNativeZoom: 19
-            }).addTo(miniMap);
+            const renderLog = (linea, reset = false) => {
+                if (reset) { logOutput.textContent = ""; return; }
+                logOutput.textContent = logOutput.textContent === "Listo para registrar pasos..." ? linea : `${logOutput.textContent}\n${linea}`;
+                logOutput.scrollTop = logOutput.scrollHeight;
+            };
+            logResolverListener = renderLog;
+            if (logResolverBuffer.length) {
+                logOutput.textContent = logResolverBuffer.join("\n");
+                logOutput.scrollTop = logOutput.scrollHeight;
+            }
+
+            overlay.querySelector('#btn-limpiar-log-bar').onclick = () => limpiarLogResolucion();
+            overlay.querySelector('#btn-copiar-log-bar').onclick = async () => {
+                try {
+                    await navigator.clipboard?.writeText(logOutput.textContent || "");
+                    msgEl.classList.remove('error');
+                    msgEl.textContent = "Log copiado al portapapeles.";
+                } catch (_) {}
+            };
+
+            const miniMap = L.map('visor-satelite-bar', { center: [ctx.lat, ctx.lng], zoom: 18, maxZoom: 22, attributionControl: false, zoomControl: false });
+            L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 22, maxNativeZoom: 19 }).addTo(miniMap);
             let miniMarker = L.circleMarker([ctx.lat, ctx.lng], { radius: 7, color: '#ffffff', weight: 2, fillColor: '#e67e22', fillOpacity: 1 }).addTo(miniMap);
             miniMarker.bindTooltip('Nuevo bar', { permanent: true, direction: 'right', className: 'minimapa-bar-label' });
             setTimeout(() => miniMap.invalidateSize(), 80);
 
-            const actualizarEtiquetaMinimapa = () => {
-                const nombreActual = (inputNombre.value || "").trim() || "Nuevo bar";
-                miniMarker.setTooltipContent(nombreActual);
-            };
+            const actualizarEtiquetaMinimapa = () => miniMarker.setTooltipContent((inputNombre.value || "").trim() || "Nuevo bar");
 
             const actualizarVisor = (lat, lng) => {
                 if (!coordsValidas(lat, lng)) return;
@@ -1212,8 +1282,7 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
             const resolverYAutocompletar = async (forzar = false) => {
                 const matchUrl = (inputEnlace.value || "").trim().match(/https?:\/\/\S+/i);
                 const raw = matchUrl ? matchUrl[0].replace(/[),.;"']+$/, "") : "";
-                if (!raw) return;
-                if (resolviendo) return;
+                if (!raw || resolviendo) return;
                 if (!forzar && raw === ultimoResuelto) return;
 
                 resolviendo = true;
@@ -1222,7 +1291,7 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
                 btnIrEnlace.disabled = true;
 
                 try {
-                    const res = await resolverEnlaceMapsVercel(raw);
+                    const res = await resolverEnlaceMapsVercel(raw, { buscarFallbackTexto: true });
                     if (!res?.ok) {
                         ultimoResuelto = "";
                         msgEl.classList.add('error');
@@ -1233,37 +1302,16 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
                     if (res.nombre && !inputNombre.value.trim()) inputNombre.value = res.nombre;
                     if (res.zona && !inputZona.value.trim()) inputZona.value = res.zona;
 
-                    let coordsFinales = coordsEnRegionMalaga(res.lat, res.lng) ? { lat: res.lat, lng: res.lng } : null;
-                    let urlFinal = res.urlFinal;
-
-                    if (!coordsFinales) {
-                        msgEl.textContent = "Buscando coordenadas por nombre y zona...";
-                        const consultas = [
-                            [inputNombre.value.trim() || res.nombre, res.direccion, inputZona.value.trim() || res.zona].filter(Boolean).join(", "),
-                            [inputNombre.value.trim() || res.nombre, inputZona.value.trim() || res.zona].filter(Boolean).join(", "),
-                            inputNombre.value.trim() || res.nombre
-                        ].filter(Boolean);
-                        for (const q of consultas) {
-                            const buscado = await buscarEnGoogleMapsPorTexto(q, urlFinal);
-                            if (buscado) {
-                                coordsFinales = { lat: buscado.lat, lng: buscado.lng };
-                                if (buscado.urlFinal) urlFinal = buscado.urlFinal;
-                                break;
-                            }
-                        }
-                    }
-
-                    if (coordsFinales) {
-                        actualizarVisor(coordsFinales.lat, coordsFinales.lng);
-                        inputEnlace.value = construirEnlaceGoogleMapsConCoords(urlFinal, coordsFinales);
+                    if (coordsEnRegionMalaga(res.lat, res.lng)) {
+                        actualizarVisor(res.lat, res.lng);
+                        inputEnlace.value = construirEnlaceGoogleMapsConCoords(res.urlFinal, { lat: res.lat, lng: res.lng });
+                        ultimoResuelto = inputEnlace.value.trim();
                         msgEl.textContent = "Coordenadas obtenidas y enlace actualizado.";
                     } else {
-                        if (urlFinal && /^https?:\/\//i.test(urlFinal)) {
-                            inputEnlace.value = urlFinal;
-                        }
+                        if (res.urlFinal && /^https?:\/\//i.test(res.urlFinal)) inputEnlace.value = res.urlFinal;
                         coordsBox.textContent = "Coordenadas: no encontradas";
                         msgEl.classList.add('error');
-                        msgEl.textContent = "No se encontraron coordenadas ni por enlace ni por búsqueda.";
+                        msgEl.textContent = "No se encontraron coordenadas ni por enlace ni por calle/zona.";
                     }
                 } finally {
                     resolviendo = false;
@@ -1274,29 +1322,6 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
             const programarResolucion = () => {
                 clearTimeout(debounceTimer);
                 debounceTimer = setTimeout(() => resolverYAutocompletar(false), 500);
-            };
-
-            const buscarCoordsPorNombreYZonaSiFaltan = async () => {
-                if (resolviendo) return;
-                if (extraerLatLngDeTexto(inputCoords.value)) return;
-                const nombre = inputNombre.value.trim();
-                const zona = inputZona.value.trim();
-                const consulta = [nombre, zona].filter(Boolean).join(", ");
-                if (!consulta) return;
-
-                resolviendo = true;
-                msgEl.classList.remove('error');
-                msgEl.textContent = "Buscando coordenadas por nombre y zona...";
-                try {
-                    const buscado = await buscarEnGoogleMapsPorTexto(consulta, inputEnlace.value.trim());
-                    if (buscado) {
-                        actualizarVisor(buscado.lat, buscado.lng);
-                        inputEnlace.value = construirEnlaceGoogleMapsConCoords(buscado.urlFinal || inputEnlace.value, buscado);
-                        msgEl.textContent = "Coordenadas localizadas automáticamente.";
-                    }
-                } finally {
-                    resolviendo = false;
-                }
             };
 
             btnIrEnlace.addEventListener('click', () => resolverYAutocompletar(true));
@@ -1323,8 +1348,6 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
             });
 
             inputNombre.addEventListener('input', actualizarEtiquetaMinimapa);
-            inputNombre.addEventListener('change', buscarCoordsPorNombreYZonaSiFaltan);
-            inputZona.addEventListener('change', buscarCoordsPorNombreYZonaSiFaltan);
             inputCoords.addEventListener('change', () => {
                 const c = extraerLatLngDeTexto(inputCoords.value);
                 if (c && coordsValidas(c.lat, c.lng)) {
@@ -1342,7 +1365,12 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
                 setTimeout(() => inputEnlace.focus(), 80);
             }
 
-            const cerrar = () => { clearTimeout(debounceTimer); miniMap.remove(); overlay.remove(); };
+            const cerrar = () => {
+                clearTimeout(debounceTimer);
+                if (logResolverListener === renderLog) logResolverListener = null;
+                miniMap.remove();
+                overlay.remove();
+            };
             overlay.querySelector('#btn-cancelar-bar').onclick = cerrar;
 
             overlay.querySelector('#btn-guardar-bar').onclick = async () => {
@@ -1364,8 +1392,10 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
 
                 if (!coords) {
                     msgEl.classList.remove('error');
-                    msgEl.textContent = "Localizando coordenadas por nombre y zona...";
-                    const buscado = await buscarEnGoogleMapsPorTexto([nombreBar, zona].filter(Boolean).join(", "), enlaceBase);
+                    msgEl.textContent = "Localizando coordenadas por calle y zona...";
+                    const infoUrl = extraerLugarYDireccionDesdeUrlMaps(enlaceBase);
+                    const consultas = construirConsultasCalleFrontend(nombreBar, infoUrl.direccion, zona || infoUrl.zona);
+                    const buscado = await buscarPorCalleYZonaEnNominatim(consultas, enlaceBase);
                     if (buscado) {
                         coords = { lat: buscado.lat, lng: buscado.lng };
                         actualizarVisor(coords.lat, coords.lng);
@@ -1377,11 +1407,7 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
 
                 try {
                     const creado = await insertarBarEnSupabase({
-                        nombreBar,
-                        zona,
-                        notas,
-                        ubicacion: enlaceConCoords,
-                        coordenadas: coordsTexto
+                        nombreBar, zona, notas, ubicacion: enlaceConCoords, coordenadas: coordsTexto
                     });
                     const idBar = obtenerCampo(creado, "ID", "id");
                     const keyBar = `bar_${idBar || baresItems.length}_${Math.random().toString(36).substring(7)}`.replace(/[^a-zA-Z0-9_-]/g, "_");
@@ -1419,14 +1445,12 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
             const cancelar = () => { if (timer !== null) { clearTimeout(timer); timer = null; } };
             const iniciar = (e) => {
                 if (desbloqueado) return;
-                cancelar();
-                completado = false;
+                cancelar(); completado = false;
                 const p = e.touches?.[0] || e;
                 startX = p.clientX; startY = p.clientY;
                 timer = setTimeout(() => {
                     timer = null; desbloqueado = true; completado = true;
-                    btn.classList.remove('bloqueado');
-                    btn.setAttribute('aria-disabled', 'false');
+                    btn.classList.remove('bloqueado'); btn.setAttribute('aria-disabled', 'false');
                     abrirModalNuevoBar("", true);
                 }, DURACION_PULSACION_ADD_BAR_MS);
             };
@@ -1446,19 +1470,14 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
 
         function limpiarSeleccionAnterior() {
             if (vueloPendienteHandler) { map.off('moveend', vueloPendienteHandler); vueloPendienteHandler = null; }
-            map.closePopup();
-            parcelasGroup.clearLayers();
-            basesGroup.clearLayers();
-            lineasBaresCercanosGroup.clearLayers();
+            map.closePopup(); parcelasGroup.clearLayers(); basesGroup.clearLayers(); lineasBaresCercanosGroup.clearLayers();
             deseleccionarBarActual();
             for (const k in etiquetasParcela) delete etiquetasParcela[k];
             for (const k in estadoBasesVisibles) estadoBasesVisibles[k] = false;
         }
 
         function verTodo() {
-            limpiarSeleccionAnterior();
-            obraSeleccionadaId = null;
-            marcarObraSeleccionadaEnDropdown(null);
+            limpiarSeleccionAnterior(); obraSeleccionadaId = null; marcarObraSeleccionadaEnDropdown(null);
             document.getElementById('dropdown-title').innerText = '📍 Seleccionar Obra...';
             if (boundsGlobal.isValid()) {
                 map.stop();
@@ -1546,9 +1565,7 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
                                 .bindTooltip(nombreBase, { permanent: true, direction: 'right', className: 'base-map-label' }));
                         }
                     }
-                    basesPorObra[nombreObra] = grupo;
-                    basesGroup.addLayer(grupo);
-                    estadoBasesVisibles[nombreObra] = true;
+                    basesPorObra[nombreObra] = grupo; basesGroup.addLayer(grupo); estadoBasesVisibles[nombreObra] = true;
                 } catch (_) {}
             } else {
                 const grupo = basesPorObra[nombreObra];
@@ -1560,13 +1577,9 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
         function viajarAObra(lat, lng, keyId, gmlDxfText, nombreObra, kmlUrl) {
             if (obraSeleccionadaId !== keyId) {
                 if (obraSeleccionadaId) setColorMarcadorObra(obraSeleccionadaId, false);
-                limpiarSeleccionAnterior();
-                obraSeleccionadaId = keyId;
-                setColorMarcadorObra(keyId, true);
+                limpiarSeleccionAnterior(); obraSeleccionadaId = keyId; setColorMarcadorObra(keyId, true);
             } else if (vueloPendienteHandler) {
-                map.off('moveend', vueloPendienteHandler);
-                vueloPendienteHandler = null;
-                setColorMarcadorObra(keyId, true);
+                map.off('moveend', vueloPendienteHandler); vueloPendienteHandler = null; setColorMarcadorObra(keyId, true);
             }
             marcarObraSeleccionadaEnDropdown(keyId);
             document.getElementById('dropdown-title').innerText = `📍 ${nombreObra}`;
@@ -1595,8 +1608,7 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
             const completar = async () => {
                 holdCompletedAt = Date.now(); cancelar();
                 const info = datosUbicacionesMenu[keyId] || {};
-                info.parcelaOk = true;
-                aplicarEstiloParcelaSegunEstado(poligono, true);
+                info.parcelaOk = true; aplicarEstiloParcelaSegunEstado(poligono, true);
                 mostrarEtiquetaDebajoParcela(keyId, nombreObra, poligono);
                 await marcarParcelaOkEnSupabase(info.idObra, nombreObra).catch(() => {});
             };
@@ -1649,15 +1661,12 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
             if (!circunferenciasActivas) return;
             if (radioCirculos.length > 0) {
                 radioCirculos.forEach(c => { c.circle.setLatLng([lat, lng]); if (c.edgeLabel) c.edgeLabel.setLatLng(calcularPuntoBordeNorte(lat, lng, c.radio)); });
-                actualizarVisibilidadEtiquetasCirculos();
-                return;
+                actualizarVisibilidadEtiquetasCirculos(); return;
             }
             ZONAS_RADIO_GPS.forEach(z => {
                 if (z.hueco) {
                     const c = L.circle([lat, lng], { radius: z.radio, color: z.color, fill: false, weight: 1.5, dashArray: "3, 3", interactive: false });
-                    radioCirculos.push({ circle: c, radio: z.radio, edgeLabel: null, estadoClick: 0 });
-                    userLocationGroup.addLayer(c);
-                    return;
+                    radioCirculos.push({ circle: c, radio: z.radio, edgeLabel: null, estadoClick: 0 }); userLocationGroup.addLayer(c); return;
                 }
                 const item = { circle: null, radio: z.radio, edgeLabel: null, estadoClick: 0 };
                 const circulo = L.circle([lat, lng], { radius: z.radio, color: z.color, fillColor: z.color, fillOpacity: 0.15, weight: 1.5 });
@@ -1666,8 +1675,7 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
                     icon: L.divIcon({ className: 'gps-edge-label-wrapper', html: `<div class="gps-edge-label" style="border-color:${z.color};">${escapeHtml(z.label)}<span class="gps-edge-sub">Tocar: transparencia</span></div>`, iconSize: [0, 0], iconAnchor: [0, 0] })
                 });
                 edgeMarker.on('click', (e) => { L.DomEvent.stopPropagation(e); ciclarTransparenciaCirculo(item); });
-                item.circle = circulo; item.edgeLabel = edgeMarker;
-                radioCirculos.push(item);
+                item.circle = circulo; item.edgeLabel = edgeMarker; radioCirculos.push(item);
                 userLocationGroup.addLayer(circulo); userLocationGroup.addLayer(edgeMarker);
             });
             actualizarVisibilidadEtiquetasCirculos();
@@ -1690,15 +1698,13 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
                 userMarker.on('click', (e) => { L.DomEvent.stopPropagation(e); toggleCircunferenciasPosicionGps(); });
                 userLocationGroup.addLayer(userMarker);
             } else userMarker.setLatLng([lat, lng]);
-            crearOActualizarCircunferenciasGps(lat, lng);
-            userMarker.bringToFront?.();
-            actualizarVisibilidadEtiquetasCirculos();
+            crearOActualizarCircunferenciasGps(lat, lng); userMarker.bringToFront?.(); actualizarVisibilidadEtiquetasCirculos();
         }
 
         function desactivarUbicacionUsuario() {
             if (watchId !== null) { navigator.geolocation.clearWatch(watchId); watchId = null; }
-            ubicacionActiva = false; circunferenciasActivas = false;
-            userLocationGroup.clearLayers(); userMarker = null; radioCirculos = []; primerCentrado = true;
+            ubicacionActiva = false; circunferenciasActivas = false; userLocationGroup.clearLayers();
+            userMarker = null; radioCirculos = []; primerCentrado = true;
             const btn = document.getElementById('btn-mi-ubicacion');
             btn.classList.remove('activo'); btn.innerHTML = '🎯 Mi Ubicación';
         }
@@ -1731,29 +1737,22 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
             if (!info || !conCoords.length) { alert("No hay bares con coordenadas disponibles en BBDD_BARES."); return; }
             let origen;
             if (modoOrigen === 'usuario') {
-                if (!ultimaCoordsUsuario) {
-                    alert("Activa o espera tu ubicación GPS para calcular desde tu ubicacion actual.");
-                    return;
-                }
+                if (!ultimaCoordsUsuario) { alert("Activa o espera tu ubicación GPS para calcular desde tu ubicacion actual."); return; }
                 origen = ultimaCoordsUsuario;
-            } else {
-                origen = { lat: info.lat, lng: info.lng };
-            }
+            } else origen = { lat: info.lat, lng: info.lng };
             const cercanos = conCoords.map(b => ({ ...b, d: map.distance([origen.lat, origen.lng], [b.lat, b.lng]) })).sort((a, b) => a.d - b.d).slice(0, 2);
             if (!map.hasLayer(baresGroup)) map.addLayer(baresGroup);
             lineasBaresCercanosGroup.clearLayers();
             const pts = [[origen.lat, origen.lng]];
             cercanos.forEach(b => { pts.push([b.lat, b.lng]); lineasBaresCercanosGroup.addLayer(L.polyline([[origen.lat, origen.lng], [b.lat, b.lng]], { color: '#00ff00', weight: 4, opacity: 0.92 })); });
-            map.closePopup(); map.stop();
-            map.flyToBounds(L.latLngBounds(pts), { padding: [70, 70], maxZoom: 18, duration: 1.2 });
+            map.closePopup(); map.stop(); map.flyToBounds(L.latLngBounds(pts), { padding: [70, 70], maxZoom: 18, duration: 1.2 });
         }
 
         function abrirPopupOrigenDondeComer(keyId) {
             document.getElementById('modal-donde-comer-overlay')?.remove();
             const info = datosUbicacionesMenu[keyId];
             const overlay = document.createElement('div');
-            overlay.id = 'modal-donde-comer-overlay';
-            overlay.className = 'modal-bar-overlay';
+            overlay.id = 'modal-donde-comer-overlay'; overlay.className = 'modal-bar-overlay';
             overlay.innerHTML = `
                 <div class="modal-bar-card" role="dialog" aria-modal="true">
                     <div class="modal-bar-title">🍽️ Dónde comer · ${escapeHtml(info?.nombre || "Obra")}</div>
@@ -1798,8 +1797,7 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
         function abrirModalEditarNotasBar(barItem) {
             document.getElementById('modal-editar-notas-bar-overlay')?.remove();
             const overlay = document.createElement('div');
-            overlay.id = 'modal-editar-notas-bar-overlay';
-            overlay.className = 'modal-bar-overlay';
+            overlay.id = 'modal-editar-notas-bar-overlay'; overlay.className = 'modal-bar-overlay';
             overlay.innerHTML = `
                 <div class="modal-bar-card">
                     <div class="modal-bar-title">✏️ Editar NOTAS · ${escapeHtml(barItem.nombre || "Bar")}</div>
@@ -1835,8 +1833,7 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
         }
 
         function cargarBaresEnCapa(listBares) {
-            baresGroup.clearLayers();
-            baresItems = [];
+            baresGroup.clearLayers(); baresItems = [];
             if (!Array.isArray(listBares)) return;
             for (const bar of listBares) {
                 const nombreBar = obtenerCampo(bar, "NOMBRE DE BAR", "NOMBRE_DE_BAR", "NOMBRE", "ID") || "Bar";
@@ -1857,8 +1854,7 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
                     markerBar.on('click', (e) => { L.DomEvent.stopPropagation(e); seleccionarBarEnMapa(barItem, false); });
                     markerBar.on('popupopen', (e) => vincularPulsacionLargaNotasBar(e.popup?.getElement?.(), barItem));
                     markerBar.on('popupclose', () => { if (barSeleccionadoKey === keyBar) deseleccionarBarActual(); });
-                    barItem.marker = markerBar;
-                    baresGroup.addLayer(markerBar);
+                    barItem.marker = markerBar; baresGroup.addLayer(markerBar);
                 }
                 baresItems.push(barItem);
             }
@@ -1882,8 +1878,7 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
                     const nom = obtenerCampo(d, "nombre_de_obra", "nombre_obra", "NOMBRE_OBRA", "NOMBRE DE OBRA");
                     if (nom) detalleMap[nom] = d;
                 }
-                const menuOpts = [];
-                obrasGroup.clearLayers();
+                const menuOpts = []; obrasGroup.clearLayers();
                 for (const obra of listResumen) {
                     const idObra = obtenerCampo(obra, "ID", "id");
                     const nombreObra = obtenerCampo(obra, "NOMBRE_OBRA", "nombre_obra");
@@ -1929,12 +1924,10 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
                     });
                     marker.on('click', () => viajarAObra(coords.lat, coords.lng, keyId, gmlDxfObra, nombreObra, kmlUrl));
                     datosUbicacionesMenu[keyId] = { idObra, lat: coords.lat, lng: coords.lng, marker, gmlDxf: gmlDxfObra, nombre: nombreObra, kmlUrl, parcelaOk, keyId };
-                    obrasGroup.addLayer(marker);
-                    menuOpts.push({ keyId, nombre: nombreObra });
+                    obrasGroup.addLayer(marker); menuOpts.push({ keyId, nombre: nombreObra });
                 }
                 menuOpts.sort((a, b) => a.nombre.localeCompare(b.nombre, 'es', { sensitivity: 'base' }));
-                const lista = document.getElementById('custom-dropdown-list');
-                lista.innerHTML = "";
+                const lista = document.getElementById('custom-dropdown-list'); lista.innerHTML = "";
                 for (const o of menuOpts) {
                     const li = document.createElement('li');
                     li.id = `opt_${o.keyId}`; li.className = 'dropdown-item'; li.textContent = o.nombre;
@@ -1950,8 +1943,7 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
             if (actualizandoVista) return;
             actualizandoVista = true;
             if (pullIndicator) { pullIndicator.textContent = "🔄 Actualizando..."; pullIndicator.style.top = "14px"; pullIndicator.classList.add("visible"); }
-            await limpiarCacheAlIniciar();
-            window.location.reload();
+            await limpiarCacheAlIniciar(); window.location.reload();
         }
 
         (function configurarDeslizarArribaActualizar() {
@@ -1978,18 +1970,12 @@ window.__TOPVIEW_CONFIG__ = Object.assign({}, window.__TOPVIEW_CONFIG__, {
         })();
 
         document.addEventListener('visibilitychange', () => {
-            if (document.visibilityState === 'visible') {
-                cargarVersionSwDesdeGithub();
-                comprobarActualizacionIndexGithub();
-            }
+            if (document.visibilityState === 'visible') { cargarVersionSwDesdeGithub(); comprobarActualizacionIndexGithub(); }
         });
 
         (async function iniciarApp() {
-            procesarComparticionEntrante();
-            cargarVersionSwDesdeGithub();
-            await limpiarCacheAlIniciar();
-            await comprobarActualizacionIndexGithub();
-            await cargarDatosSupabase();
+            procesarComparticionEntrante(); cargarVersionSwDesdeGithub();
+            await limpiarCacheAlIniciar(); await comprobarActualizacionIndexGithub(); await cargarDatosSupabase();
             if (enlaceCompartidoPendiente) abrirModalNuevoBar(enlaceCompartidoPendiente, false);
         })();
 
